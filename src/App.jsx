@@ -498,11 +498,13 @@ export default function App() {
     contactName:"", contactPhone:"", contactEmail:"",
   });
   const [aiPlan, setAiPlan]       = useState("");
+  const [aiError, setAiError]     = useState("");
   const [equipment, setEquipment] = useState([]);
   const [loading, setLoading]     = useState(false);
   const [addTab, setAddTab]       = useState("sound");
   const [quoteNote, setQuoteNote] = useState("");
   const [resultTab, setResultTab] = useState("plan");
+  const [copied, setCopied]       = useState(false);
 
   const up = (k, v) => setForm(f => ({...f, [k]:v}));
   const toggleLocType = (v) => setForm(f => ({
@@ -522,7 +524,7 @@ export default function App() {
   const addItem   = (item)   => setEquipment(eq => { const ex=eq.find(e=>e.id===item.id); return ex?eq.map(e=>e.id===item.id?{...e,qty:e.qty+1}:e):[...eq,{...item,qty:1}]; });
 
   const generate = async () => {
-    setLoading(true); setAiPlan("");
+    setLoading(true); setAiPlan(""); setAiError("");
     setEquipment(autoRecommend(form.audience, form.locationTypes));
     const prompt = `당신은 대한민국 최고 이벤트 기획 전문가입니다. 음향·영상·조명·무대 현장 경험이 풍부합니다.
 
@@ -556,12 +558,71 @@ export default function App() {
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "서버 오류");
-      if (d.text) { setAiPlan(d.text); setPage("result"); setResultTab("plan"); }
-      else throw new Error("응답 내용이 비어있습니다.");
+      if (!d.text) throw new Error("응답 내용이 비어있습니다.");
+      setAiPlan(d.text);
+      setResultTab("plan");
     } catch(e){
-      alert("❌ 오류\n\n" + e.message + "\n\n💡 Vercel 환경변수 확인:\n이름: ANTHROPIC_API_KEY\n값: sk-ant-...");
+      // AI 생성에 실패해도 결과 화면으로 넘어가 견적·도면·체크리스트를 바로 쓸 수 있게 한다
+      setAiError(e.message || "AI 기획서를 생성하지 못했습니다.");
+      setResultTab("quote");
     }
-    finally{ setLoading(false); }
+    finally{ setLoading(false); setPage("result"); }
+  };
+
+  // 견적 요약 텍스트 (클립보드 복사용)
+  const buildQuoteSummary = () => {
+    const L = [];
+    L.push(`[EventAI Pro 견적서] ${form.eventName || "행사"}`);
+    L.push(`행사일: ${form.date || "미정"} (${form.duration || "미정"})`);
+    L.push(`장소: ${form.locationDetail || "미정"}${form.locationTypes.length ? ` (${form.locationTypes.join("·")})` : ""}`);
+    L.push(`관람객: ${form.audience || "-"}명`);
+    if (form.budget) L.push(`예산: ${Number(form.budget).toLocaleString()}만원`);
+    const contact = [
+      form.contactName && `담당자 ${form.contactName}`,
+      form.contactPhone && `연락처 ${form.contactPhone}`,
+      form.contactEmail && `이메일 ${form.contactEmail}`,
+    ].filter(Boolean);
+    if (contact.length) L.push(contact.join(" / "));
+    L.push("");
+    CATEGORIES.forEach(cat => {
+      const items = equipment.filter(e => e.category === cat.key);
+      if (!items.length) return;
+      const catTotal = items.reduce((s,e) => s + e.unitPrice * e.qty, 0);
+      L.push(`${cat.icon} ${cat.label} — ${catTotal.toLocaleString()}원`);
+      items.forEach(e => {
+        L.push(`  · ${e.name}${e.ledW ? ` (${e.ledW}×${e.ledH}m)` : ""} × ${e.qty}${e.unit} = ${(e.unitPrice * e.qty).toLocaleString()}원`);
+      });
+    });
+    L.push("");
+    L.push(`장비·기자재 렌탈: ${costs.equip.toLocaleString()}원`);
+    L.push(`인력·스태프 비용: ${costs.staff.toLocaleString()}원`);
+    L.push(`운반·물류비 (8%): ${transport.toLocaleString()}원`);
+    L.push(`설치·철거 작업비 (12%): ${install.toLocaleString()}원`);
+    L.push(`합계 (VAT 별도): ${grandTotal.toLocaleString()}원`);
+    L.push(`VAT 포함 (10%): ${Math.round(grandTotal * 1.1).toLocaleString()}원`);
+    if (quoteNote) L.push(`비고: ${quoteNote}`);
+    L.push(`견적일: ${new Date().toLocaleDateString("ko-KR")} · EventAI Pro`);
+    return L.join("\n");
+  };
+
+  const copyQuote = async () => {
+    const text = buildQuoteSummary();
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+      alert("복사에 실패했습니다. 브라우저 권한을 확인한 뒤 다시 시도해 주세요.");
+    }
   };
 
   // ── 홈 ─────────────────────────────────────────────────────────────────
@@ -739,11 +800,35 @@ export default function App() {
 
       <div style={{maxWidth:1100,margin:"0 auto",padding:"0.8rem"}}>
 
+        {/* AI 생성 오류 안내 + 재시도 */}
+        {aiError && (
+          <div className="no-print" style={{background:"#fff7ed",border:"1.5px solid #f59e0b",borderRadius:"0.8rem",padding:"0.9rem 1rem",marginBottom:"0.8rem",display:"flex",alignItems:"center",justifyContent:"space-between",gap:"0.8rem",flexWrap:"wrap"}}>
+            <div style={{flex:1,minWidth:220}}>
+              <div style={{fontWeight:800,fontSize:"0.88rem",color:"#9a3412",marginBottom:"0.25rem"}}>⚠️ AI 기획서를 생성하지 못했습니다</div>
+              <div style={{fontSize:"0.8rem",color:"#7c2d12",lineHeight:1.6}}>{aiError}</div>
+              <div style={{fontSize:"0.78rem",color:"#92400e",marginTop:"0.35rem"}}>견적·도면·체크리스트는 자동 생성된 그대로 사용할 수 있습니다. 기획서만 다시 시도해 주세요.</div>
+            </div>
+            <button onClick={generate} disabled={loading}
+              style={{padding:"0.5rem 0.9rem",borderRadius:"0.6rem",border:"none",background:loading?"#ccc":"#f59e0b",color:"#fff",fontWeight:800,fontSize:"0.8rem",cursor:loading?"not-allowed":"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
+              {loading?"⏳ 생성 중...":"🔄 AI 기획서 다시 생성"}
+            </button>
+          </div>
+        )}
+
         {/* 기획서 탭 */}
         {resultTab==="plan" && (
           <div style={S.panel}>
             <div style={S.panelHd}>📋 AI 행사 기획서 — {form.eventName||"행사"}</div>
-            <div style={{padding:"1.2rem",maxHeight:"80vh",overflowY:"auto"}}>{renderMd(aiPlan)}</div>
+            {aiPlan ? (
+              <div style={{padding:"1.2rem",maxHeight:"80vh",overflowY:"auto"}}>{renderMd(aiPlan)}</div>
+            ) : (
+              <div style={{padding:"1.8rem 1.2rem",textAlign:"center",color:"#666",fontSize:"0.86rem",lineHeight:1.9}}>
+                <div style={{fontSize:"1.6rem",marginBottom:"0.4rem"}}>📄</div>
+                {aiError
+                  ? <>AI 기획서를 불러오지 못했습니다.<br/>화면 위의 <b>🔄 AI 기획서 다시 생성</b> 버튼으로 재시도할 수 있고,<br/>견적·도면·체크리스트 탭은 그대로 사용할 수 있습니다.</>
+                  : <>아직 기획서가 없습니다. <b>📋</b> 탭에서 AI 생성을 먼저 실행해 주세요.</>}
+              </div>
+            )}
           </div>
         )}
 
@@ -763,13 +848,35 @@ export default function App() {
               <span style={{color:"#FFD700",fontWeight:900}}>{grandTotal.toLocaleString()}원</span>
             </div>
 
+            {/* 예산 초과 안내 */}
+            {form.budget && Number(form.budget) > 0 && grandTotal > Number(form.budget) * 10000 && (
+              <div style={{padding:"0.7rem 1.2rem",background:"#fef2f2",borderBottom:"1px solid #fecaca"}}>
+                <div style={{fontSize:"0.82rem",color:"#b91c1c",fontWeight:700,lineHeight:1.65}}>
+                  ⚠️ 설정 예산 {Number(form.budget).toLocaleString()}만원 대비 {Math.round((grandTotal - Number(form.budget)*10000)/10000).toLocaleString()}만원 초과 — 아래에서 수량을 조절하거나 불필요한 장비를 뺄 수 있습니다.
+                </div>
+                <div style={{fontSize:"0.76rem",color:"#9ca3af",marginTop:"0.2rem"}}>
+                  현재 견적 합계(VAT 별도) {grandTotal.toLocaleString()}원 · 예산 {((Number(form.budget)*10000)).toLocaleString()}원
+                </div>
+              </div>
+            )}
+
             {/* 견적 요약 정보 */}
             <div style={{padding:"0.8rem 1.2rem",background:"#f8f9fa",borderBottom:"1px solid #eee",display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(160px,1fr))",gap:"0.3rem"}}>
               {[["행사명",form.eventName||"미정"],["행사일",form.date],["장소",form.locationDetail],["관람객",`${form.audience}명`],["장소유형",form.locationTypes.join("·")],
-                ...(form.contactName?[["담당자",form.contactName]]:[])]
+                ...(form.contactName?[["담당자",form.contactName]]:[]),
+                ...(form.contactPhone?[["연락처",form.contactPhone]]:[]),
+                ...(form.contactEmail?[["이메일",form.contactEmail]]:[])]
                 .map(([k,v])=>(
                 <div key={k} style={{fontSize:"0.8rem"}}><span style={{color:"#999"}}>{k}: </span><b style={{color:"#1a1a2e"}}>{v}</b></div>
               ))}
+            </div>
+
+            {/* 견적 요약 복사 */}
+            <div style={{padding:"0.6rem 1.2rem 0",display:"flex",justifyContent:"flex-end",gap:"0.4rem"}} className="no-print">
+              <button onClick={copyQuote}
+                style={{padding:"0.4rem 0.85rem",borderRadius:"0.5rem",border:"1.5px solid "+(copied?"#10b981":"#1a1a2e"),background:copied?"#10b981":"#1a1a2e",color:"#fff",fontWeight:700,fontSize:"0.78rem",cursor:"pointer",fontFamily:"inherit",transition:"all 0.2s"}}>
+                {copied?"✅ 복사됨!":"📋 견적 요약 복사"}
+              </button>
             </div>
 
             {/* LED 계산기 */}
