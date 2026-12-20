@@ -558,12 +558,17 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt }),
       });
-      // 정적 호스팅(GitHub Pages)에는 API 함수가 없어 404 HTML이 돌아올 수 있으므로 JSON 파싱을 따로 처리한다.
+      // 정적 호스팅(GitHub Pages)에는 API 함수가 없어 POST에 405/404 HTML이 돌아오므로 JSON 파싱을 따로 처리한다.
       const raw = await r.text();
       let d = {};
-      try { d = JSON.parse(raw); } catch { d = {}; }
-      if (r.status === 404) throw new Error("지금은 무료 견적 모드로 동작 중입니다(AI 기획서 서버 미연결). 견적서·도면·체크리스트는 그대로 사용할 수 있습니다.");
-      if (!r.ok) throw new Error(d.error || "서버 오류");
+      let isJson = false;
+      try { d = JSON.parse(raw); isJson = true; } catch { d = {}; }
+      if (!r.ok) {
+        if (!isJson || r.status === 404 || r.status === 405) {
+          throw new Error("지금은 무료 견적 모드로 동작 중입니다(AI 기획서 서버 미연결). 견적서·도면·체크리스트는 그대로 사용할 수 있습니다.");
+        }
+        throw new Error(d.error || "서버 오류");
+      }
       if (!d.text) throw new Error(d.error || "응답 내용이 비어있습니다.");
       setAiPlan(d.text);
       setResultTab("plan");
