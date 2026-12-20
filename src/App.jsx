@@ -551,14 +551,20 @@ export default function App() {
 
 실무에서 바로 쓸 수 있도록 구체적으로 작성해주세요.`;
     try {
-      const r = await fetch("/api/generate", {
+      // 배포 경로(base) 기준으로 호출한다. 루트('/') 배포(Vercel·로컬)에서는 기존과 동일하게 "/api/generate".
+      const apiBase = import.meta.env.BASE_URL || "/";
+      const r = await fetch(`${apiBase}api/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt }),
       });
-      const d = await r.json();
+      // 정적 호스팅(GitHub Pages)에는 API 함수가 없어 404 HTML이 돌아올 수 있으므로 JSON 파싱을 따로 처리한다.
+      const raw = await r.text();
+      let d = {};
+      try { d = JSON.parse(raw); } catch { d = {}; }
+      if (r.status === 404) throw new Error("지금은 무료 견적 모드로 동작 중입니다(AI 기획서 서버 미연결). 견적서·도면·체크리스트는 그대로 사용할 수 있습니다.");
       if (!r.ok) throw new Error(d.error || "서버 오류");
-      if (!d.text) throw new Error("응답 내용이 비어있습니다.");
+      if (!d.text) throw new Error(d.error || "응답 내용이 비어있습니다.");
       setAiPlan(d.text);
       setResultTab("plan");
     } catch(e){
