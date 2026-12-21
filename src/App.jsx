@@ -685,8 +685,14 @@ export default function App() {
       <div style={{textAlign:"center",padding:"2rem"}}>
         <button style={S.cta} onClick={()=>setPage("planner")}>지금 바로 견적 만들기 🎛️</button>
       </div>
-      <footer style={{textAlign:"center",padding:"1.5rem",color:"#888",fontSize:"0.78rem",borderTop:"1px solid #eee"}}>
-        🎪 EventAI Pro v4 · 음향·영상·중계·조명·무대 전문 플랫폼 · Powered by Claude AI
+      <footer style={S.footer}>
+        <div style={S.footerBrand}>🎪 <b>펄스(Pulse)</b> · EventAI Pro</div>
+        <div className="footer-contact" style={S.footerContact}>
+          <a href="tel:010-5248-7014" style={S.footerLink}>📞 010-5248-7014</a>
+          <span className="footer-dot" style={S.footerDot}>|</span>
+          <a href="mailto:jabezbae@naver.com" style={S.footerLink}>✉️ jabezbae@naver.com</a>
+        </div>
+        <div style={S.footerNote}>EventAI Pro v4 · 음향·영상·중계·조명·무대 전문 플랫폼 · Powered by Claude AI</div>
       </footer>
     </div>
   );
@@ -1067,6 +1073,12 @@ const S = {
   td:      {padding:"0.45rem 0.7rem",verticalAlign:"middle"},
   qb:      {width:22,height:22,border:"1px solid #e5e7eb",borderRadius:"4px",background:"#fff",cursor:"pointer",fontSize:"1rem",display:"flex",alignItems:"center",justifyContent:"center",padding:0,lineHeight:1},
   addBtn:  {padding:"0.18rem 0.55rem",borderRadius:"0.4rem",border:"1px solid #e94560",background:"#fff",color:"#e94560",fontSize:"0.73rem",fontWeight:700,cursor:"pointer",whiteSpace:"nowrap"},
+  footer:       {background:"#1a1a2e",color:"#cbd5e1",textAlign:"center",padding:"1.8rem 1.2rem",borderTop:"1px solid #eee"},
+  footerBrand:  {fontSize:"0.95rem",color:"#fff",fontWeight:800,marginBottom:"0.65rem"},
+  footerContact:{display:"flex",justifyContent:"center",alignItems:"center",gap:"0.4rem 0.9rem",flexWrap:"wrap",fontSize:"0.9rem",marginBottom:"0.7rem"},
+  footerLink:   {color:"#FFD700",textDecoration:"none",fontWeight:700,whiteSpace:"nowrap"},
+  footerDot:    {color:"rgba(255,255,255,0.25)"},
+  footerNote:   {fontSize:"0.74rem",color:"rgba(255,255,255,0.55)",lineHeight:1.6},
 };
 
 const CSS=`
@@ -1075,6 +1087,11 @@ const CSS=`
   @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
   .print-only{display:none!important;}
   details summary::-webkit-details-marker{display:none;}
+  .footer-contact a:hover{text-decoration:underline;}
+  @media (max-width:480px){
+    .footer-contact{flex-direction:column;gap:0.4rem;}
+    .footer-dot{display:none;}
+  }
 `;
 const printCSS=`
   @media print{
