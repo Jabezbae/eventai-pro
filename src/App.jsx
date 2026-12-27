@@ -307,6 +307,350 @@ function topEquipment(items, n = 5) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
+//  ⚡ 필요 전력(kW) 추정 · 🚚 설치/철수 시간 · ⏱️ 진행표·큐시트 초안 (공통 순수 계산)
+// ══════════════════════════════════════════════════════════════════════════════
+const POWER_DISCLAIMER = "※ 추정치이며 현장 설비·분전반 여건에 따라 변동됩니다";
+
+// 품목별 최대(피크) 소비전력 추정치 kW — LED 4종은 ㎡당, 나머지는 수량(1개·1대)당
+const POWER_KW = {
+  // 음향
+  so01: 1.5, so02: 1.8, so03: 1.0, so04: 0.8, so05: 0.6, so06: 0.5, so07: 0.4, so08: 0.05, so09: 0.4,
+  so10: 0.3, so11: 0.3, so12: 0.15, so13: 0.1, so14: 0.15, so15: 0.05, so16: 4.0, so17: 0.1,
+  so18: 0.05, so19: 0.05, so20: 0.05, so21: 0.01, so22: 0.01, so23: 0.02, so24: 0.01, so25: 0, so26: 0.05, so27: 0.15,
+  // 영상 (vi01~vi04 LED는 ㎡당)
+  vi01: 0.35, vi02: 0.45, vi03: 0.5, vi04: 0.55,
+  vi05: 1.5, vi06: 0.9, vi07: 0.5, vi08: 0, vi09: 0,
+  vi10: 0.15, vi11: 0.2, vi12: 0.02, vi13: 0.01, vi14: 0.05,
+  vi15: 0.3, vi16: 0.15, vi17: 0.4, vi18: 0.05, vi19: 0.08,
+  // 중계
+  re01: 0.08, re02: 0.15, re03: 0.05, re04: 0.05, re05: 0, re06: 0.05, re07: 0, re08: 0.3, re09: 0.15,
+  re10: 0.5, re11: 0.1, re12: 5.0, re13: 0.08, re14: 0.3, re15: 0.05, re16: 0.05,
+  // 조명
+  li01: 1.2, li02: 0.8, li03: 0.45, li04: 0.25, li05: 0.32, li06: 0.38, li07: 0.15, li08: 0.6, li09: 0.05,
+  li10: 0.05, li11: 0.03, li12: 0.4, li13: 0.3, li14: 0.8, li15: 0.6, li16: 0.8, li17: 0.5, li18: 0.3,
+  li19: 0.2, li20: 0.2, li21: 0.05, li22: 0.02, li23: 0, li24: 0, li25: 0.2, li26: 0,
+  // 무대 (발전기·배전반·케이블은 공급 설비라 소비 0kW)
+  st01: 0.5, st02: 0.3, st03: 0, st04: 0, st05: 0, st06: 0, st07: 0, st08: 0, st09: 0, st10: 1.2, st11: 0, st12: 0,
+  st13: 0, st14: 0, st15: 0, st16: 0, st17: 0, st18: 0, st19: 0, st20: 0, st21: 0, st22: 0, st23: 0, st24: 0, st25: 0, st26: 0.02,
+};
+
+function itemPowerKw(e) {
+  if (!e || isStaffItem(e)) return 0;
+  if (POWER_KW[e.id] !== undefined) return POWER_KW[e.id];
+  if (e.category === "video" && e.isLED) return 0.4;
+  const byCat = { sound: 0.1, video: 0.2, relay: 0.1, lighting: 0.2, stage: 0.05 };
+  return byCat[e.category] || 0;
+}
+
+// 산식: 피크 합계 = Σ(품목 최대 소비전력 × 수량)
+//       권장 확보 전력 = 피크 × 동시 사용률 80% × 안전 여유율 130% (0.1kW 단위 올림)
+function calcPower(items, form) {
+  const list = Array.isArray(items) ? items : [];
+  const f = form || {};
+  const catKw = { sound: 0, video: 0, relay: 0, lighting: 0, stage: 0 };
+  let rawPeak = 0;
+  list.forEach(e => {
+    const qty = Number(e.qty) || 0;
+    const kw = itemPowerKw(e) * qty;
+    if (kw <= 0) return;
+    rawPeak += kw;
+    const k = catKw[e.category] !== undefined ? e.category : "stage";
+    catKw[k] += kw;
+  });
+  const r1 = (x) => Math.round(x * 10) / 10;
+  const c1 = (x) => Math.ceil(x * 10 - 1e-9) / 10;
+  const peakKw = r1(rawPeak);
+  const demandKw = r1(rawPeak * 0.8);
+  const recommendedKw = c1(rawPeak * 0.8 * 1.3);
+  Object.keys(catKw).forEach(k => { catKw[k] = r1(catKw[k]); });
+  let phase = "—", phaseNote = "전력 소비 장비 없음";
+  if (rawPeak > 0) {
+    if (recommendedKw >= 15) { phase = "3상 380V"; phaseNote = "3상 분전반 필수 · 용량 사전 확인"; }
+    else if (recommendedKw >= 5) { phase = "단상·삼상 병행"; phaseNote = "3상 380V 분전 권장"; }
+    else { phase = "단상 220V"; phaseNote = "일반 분전반 대응 가능"; }
+  }
+  const loc = Array.isArray(f.locationTypes) ? f.locationTypes.join(" ") : "";
+  const outdoor = /야외|광장|거리|캠퍼스/.test(loc);
+  const genQty = list.filter(e => e.id === "st15" || e.id === "st16").reduce((s, e) => s + (Number(e.qty) || 0), 0);
+  const genKw = list.reduce((s, e) => s + (e.id === "st15" ? 80 * (Number(e.qty) || 0) : e.id === "st16" ? 48 * (Number(e.qty) || 0) : 0), 0);
+  let generator;
+  if (rawPeak <= 0) {
+    generator = { needed: false, status: "none", label: "전기 장비 없음", detail: "발전차·분전반 증설 검토 대상이 아닙니다." };
+  } else if (genKw > 0) {
+    if (genKw >= recommendedKw) {
+      const spare = Math.round((genKw - recommendedKw) / recommendedKw * 100);
+      generator = { needed: false, status: "ok", label: "발전기 포함 · 용량 충분", detail: `선택된 발전기 공급능력 약 ${genKw}kW — 권장 ${recommendedKw}kW 대비 여유 ${spare}%` };
+    } else {
+      generator = { needed: true, status: "warn", label: "발전기 추가·증설 검토", detail: `선택된 발전기 공급능력 약 ${genKw}kW < 권장 ${recommendedKw}kW — 발전기 추가 또는 부하 분산 필요` };
+    }
+  } else if (outdoor && recommendedKw >= 8) {
+    generator = { needed: true, status: "warn", label: "발전차(발전기) 검토 권장", detail: `야외 행사 · 권장 ${recommendedKw}kW — 현장 전원이 부족하면 발전차(100kVA≈80kW) 1대 검토` };
+  } else if (recommendedKw >= 20) {
+    generator = { needed: true, status: "warn", label: "분전반 증설·발전차 검토", detail: `권장 ${recommendedKw}kW — 실내 분전반 용량 확인 후 부족 시 증설·발전차 검토` };
+  } else {
+    generator = { needed: false, status: "ok", label: "기존 분전반 대응 가능", detail: `권장 ${recommendedKw}kW — 현장 분전반 용량·회로 수 확인 후 연결` };
+  }
+  return {
+    peakKw, demandKw, recommendedKw,
+    catKw, phase, phaseNote, outdoor,
+    generatorIncluded: genQty > 0, generatorKw: genKw,
+    generator, disclaimer: POWER_DISCLAIMER,
+  };
+}
+
+// 설치 난이도 포인트(장비 1종·수량 기준) — 인력·스태프 0
+function setupPoints(e) {
+  if (!e || isStaffItem(e)) return 0;
+  const q = Number(e.qty) || 0;
+  const id = e.id;
+  if (id === "st01") return 6 * q;
+  if (id === "st02") return 4 * q;
+  if (id === "st03") return 0.08 * q;
+  if (id === "st04") return 0.05 * q;
+  if (id === "st05" || id === "st06") return 0.2 * q;
+  if (id === "st07") return 0.8 * q;
+  if (id === "st08") return 2.0 * q;
+  if (id === "st09" || id === "st10") return 0.3 * q;
+  if (id === "st11") return 0.02 * q;
+  if (id === "st12") return 0.05 * q;
+  if (id === "st13" || id === "st14") return 0.05 * q;
+  if (id === "st15") return 0.8 * q;
+  if (id === "st16") return 0.5 * q;
+  if (id === "st17") return 0.3 * q;
+  if (id === "st18") return 0.1 * q;
+  if (id === "st19") return 0.02 * q;
+  if (id === "st20") return 0.5 * q;
+  if (id === "st21") return 0.15 * q;
+  if (id === "st24") return 0.1 * q;
+  if (id === "st22" || id === "st23" || id === "st25" || id === "st26") return 0;
+  if (id === "li23" || id === "li24") return 0.15 * q;
+  if (id === "li25") return 0.4 * q;
+  if (id === "li26") return 0.1 * q;
+  if (e.category === "video" && e.isLED) return 0.12 * q;
+  if (e.category === "lighting") {
+    if (e.tag === "프리미엄무빙" || e.tag === "LED무빙헤드") return 0.12 * q;
+    if (e.tag === "특수효과") return 0.15 * q;
+    return 0.05 * q;
+  }
+  if (e.category === "sound") {
+    if (e.tag === "메인스피커") return 0.25 * q;
+    if (e.tag === "모니터") return 0.15 * q;
+    return 0.1 * q;
+  }
+  if (e.category === "video") return 0.1 * q;
+  if (e.category === "relay") return 0.1 * q;
+  return 0;
+}
+
+const REHEARSAL_HOURS = {
+  "콘서트·공연": 3, "지자체 축제": 3, "대학 축제": 2.5, "학교 행사": 2,
+  "기업 행사": 1.5, "공공기관 행사": 1.5, "전시회": 1.5, "체육 행사": 2, "종교 행사": 2,
+};
+
+function parseEventHours(duration) {
+  const s = String(duration || "");
+  const m = s.match(/(\d+(?:\.\d+)?)\s*시간/);
+  if (m) return Number(m[1]);
+  if (s.includes("3박4일")) return 32;
+  if (s.includes("2박3일")) return 24;
+  if (s.includes("1박2일")) return 16;
+  return 8;
+}
+
+// 산식: 설치시간 = 1.5h + (설치 포인트 / 기술인력^0.8) × 2.0h → 0.5h 단위 올림
+//       철수시간 = 설치 원값 × 0.75 → 0.5h 단위 올림 (최소 1h)
+function calcSetupTimes(items, form) {
+  const list = Array.isArray(items) ? items : [];
+  const f = form || {};
+  const round05 = (x) => Math.ceil(x * 2 - 1e-9) / 2;
+  let points = 0;
+  let hasEquip = false;
+  list.forEach(e => {
+    if (isStaffItem(e)) return;
+    if ((Number(e.qty) || 0) > 0) hasEquip = true;
+    points += setupPoints(e);
+  });
+  const crew = list.filter(e => e.tag === "인력").reduce((s, e) => s + (Number(e.qty) || 0), 0);
+  const eventH = parseEventHours(f.duration);
+  if (!hasEquip || points <= 0) {
+    return { empty: true, installH: 0, teardownH: 0, rehearsalH: 0, eventH, totalH: 0, crew, crewMissing: crew === 0, points: 0, rentalLabel: "장비 없음", note: "장비가 없어 설치·철수 시간을 산출하지 않습니다." };
+  }
+  const effCrew = crew > 0 ? crew : 2;
+  const rawInstall = 1.5 + (points / Math.pow(effCrew, 0.8)) * 2.0;
+  const installH = Math.max(1.5, round05(rawInstall));
+  const teardownH = Math.max(1, round05(rawInstall * 0.75));
+  let rehearsalH = REHEARSAL_HOURS[f.eventType] !== undefined ? REHEARSAL_HOURS[f.eventType] : 1.5;
+  if (points >= 20) rehearsalH += 0.5;
+  rehearsalH = round05(rehearsalH);
+  const totalH = Math.round((installH + rehearsalH + eventH + teardownH) * 10) / 10;
+  let rentalLabel;
+  if (totalH <= 12) rentalLabel = "당일 대관 가능";
+  else if (totalH <= 16) rentalLabel = "1박 2일 또는 장시간 당일 대관 검토";
+  else rentalLabel = "1박 2일 이상 대관 권장";
+  return {
+    empty: false, installH, teardownH, rehearsalH, eventH, totalH, crew, crewMissing: crew === 0,
+    points: Math.round(points * 10) / 10, rentalLabel,
+    note: totalH > 16 ? "규모가 커 전날 설치·리허설 분리(1박 2일 대관)를 권장합니다." : (crew === 0 ? "기술 인력이 없어 기본 2명 기준으로 계산했습니다." : ""),
+  };
+}
+
+function fmtClockDay(totalMin, dayOffset) {
+  let m = Math.round(totalMin);
+  let day = "";
+  if (dayOffset === -1) day = "전일 ";
+  else if (dayOffset === 1) day = "익일 ";
+  if (m >= 1440) { day = "익일 "; m -= 1440; }
+  else if (m < 0) { day = "전일 "; m += 1440; }
+  const hh = String(Math.floor(m / 60)).padStart(2, "0");
+  const mm = String(m % 60).padStart(2, "0");
+  return `${day}${hh}:${mm}`;
+}
+function fmtClock(totalMin) { return fmtClockDay(totalMin, 0); }
+
+const CUE_START_MIN = {
+  "기업 행사": 600, "공공기관 행사": 600, "전시회": 600, "종교 행사": 600,
+  "학교 행사": 540, "체육 행사": 540, "대학 축제": 840, "지자체 축제": 900, "콘서트·공연": 1080,
+};
+
+const CUE_EVENT_CONTENT = {
+  "기업 행사": {
+    opening: ["MC 오프닝 및 행사 안내", "내빈·VIP 소개", "대표 인사말"],
+    main: ["핵심 발표·세션 (PPT·영상)", "시상식·표창 전달", "기념 촬영"],
+    closing: ["폐회 선언·감사 인사", "VIP 에스코트·관객 퇴장"],
+  },
+  "학교 행사": {
+    opening: ["MC 오프닝·학교장 인사", "축사·내빈 소개"],
+    main: ["축하 공연·학생 발표", "학예회·전시 관람", "시상식"],
+    closing: ["교가·폐회 선언", "관객 퇴장 안내"],
+  },
+  "대학 축제": {
+    opening: ["MC 오프닝·개막 선언", "총장·내빈 축사"],
+    main: ["동아리·학생 공연", "초청 가수 무대", "관객 참여 이벤트"],
+    closing: ["피날레·앵콜", "안전 귀가 안내"],
+  },
+  "공공기관 행사": {
+    opening: ["국민의례·개식 선언", "내빈 소개·기념사"],
+    main: ["기념 영상 상영", "선포·시상식", "기념 촬영"],
+    closing: ["폐식 선언·만세 삼창", "VIP 에스코트·매체 인터뷰"],
+  },
+  "지자체 축제": {
+    opening: ["개막 선언·내빈 축사", "개막 퍼포먼스·축하 공연"],
+    main: ["지역 예술인·동아리 무대", "초청 가수·메인 공연", "관객 참여 이벤트"],
+    closing: ["피날레 공연·앵콜", "폐막 인사·안전 귀가 안내"],
+  },
+  "콘서트·공연": {
+    opening: ["오프닝 게스트 공연", "MC 인사·공연 안내"],
+    main: ["메인 아티스트 1부 공연", "인터미션·영상 연출", "메인 아티스트 2부 공연"],
+    closing: ["앙코르 무대", "커튼콜·인사"],
+  },
+  "전시회": {
+    opening: ["개막식·테이프 커팅", "내빈 환영사"],
+    main: ["부스 투어·전시 관람", "제품 발표·세미나", "VIP 네트워킹"],
+    closing: ["폐막 안내·참가자 감사", "부스 철수 안내"],
+  },
+};
+const CUE_EVENT_DEFAULT = {
+  opening: ["개회 선언·MC 오프닝"],
+  main: ["본행사 프로그램 진행"],
+  closing: ["폐회·마무리 인사"],
+};
+const CUE_BLOCK_BG = {
+  setup: "#fef3c7", rehearsal: "#e0f2fe", opening: "#ede9fe",
+  main: "#ffe4e6", closing: "#dcfce7", teardown: "#f1f5f9",
+};
+
+// 진행표·큐시트 초안: 셋업 → 리허설 → 오프닝 → 본행사 → 마무리 → 철수
+function buildCueSheet(form, items) {
+  const f = form || {};
+  const list = Array.isArray(items) ? items : [];
+  const t = calcSetupTimes(list, f);
+  const type = f.eventType || "";
+  if (t.empty) {
+    return { empty: true, blocks: [], text: "", note: "장비 구성이 없어 진행표·큐시트 초안을 만들 수 없습니다.", startLabel: "" };
+  }
+  const ev = CUE_EVENT_CONTENT[type] || CUE_EVENT_DEFAULT;
+  const has = (fn) => list.some(e => !isStaffItem(e) && (Number(e.qty) || 0) > 0 && fn(e));
+  const hasStage = has(e => ["st01", "st02", "st03", "st04", "st07", "st08", "li23", "li24"].includes(e.id));
+  const hasLED = has(e => e.category === "video" && e.isLED);
+  const hasScreen = has(e => ["vi05", "vi06", "vi07", "vi08", "vi09", "vi10", "vi11"].includes(e.id));
+  const hasSound = has(e => e.category === "sound");
+  const hasLight = has(e => e.category === "lighting" && e.tag !== "구조물");
+  const hasRelay = has(e => e.category === "relay");
+  const hasStream = has(e => ["re08", "re11", "re14"].includes(e.id));
+  const hasPower = has(e => ["st15", "st16", "st17", "st18"].includes(e.id));
+  const hasFX = has(e => e.tag === "특수효과");
+
+  const setupCues = ["장비 반입·하역 및 동선 정리"];
+  if (hasStage) setupCues.push("무대·트러스 설치 및 레벨링");
+  if (hasLED) setupCues.push("LED 전광판 조립·영상 신호 연결");
+  else if (hasScreen) setupCues.push("스크린·프로젝터 설치 및 영상 정렬");
+  if (hasSound) setupCues.push("PA 스피커·FOH 콘솔 설치 및 케이블 배선");
+  if (hasLight) setupCues.push("조명 트러스 행잉·포커싱");
+  if (hasFX) setupCues.push("특수효과 장비(레이저·연무기 등) 설치");
+  if (hasRelay) setupCues.push("중계 카메라·스위처 설치");
+  if (hasPower) setupCues.push("발전기·분전반 전원 연결 및 부하 테스트");
+  setupCues.push("현장 정리·안전 점검");
+
+  const rehearsalCues = [];
+  if (hasSound) rehearsalCues.push("음향 라인체크·채널별 사운드 체크");
+  if (hasLight) rehearsalCues.push("조명 큐시트(LX) 확인·포커싱 최종");
+  if (hasLED || hasScreen) rehearsalCues.push("영상·스크린 콘텐츠 재생 및 전환 테스트");
+  if (hasRelay) rehearsalCues.push(hasStream ? "중계 카메라·라이브 스트리밍 송출 테스트" : "중계 카메라·녹화 신호 테스트");
+  rehearsalCues.push("진행 큐시트 리허설 (MC·출연자)");
+  rehearsalCues.push("비상 대피·안전 동선 점검");
+
+  const teardownCues = ["관객 퇴장 유도·VIP 배웅", "장비 철수(역순 분해): 영상 → 조명 → 음향 → 무대", "케이블·소품 정리, 현장 청소 및 원상복구", "분실물 확인·철수 차량 적재 완료", "스태프 해산·철수 완료 확인"];
+
+  const startMin = CUE_START_MIN[type] !== undefined ? CUE_START_MIN[type] : 600;
+  const eventStart = startMin;
+  const rawSetupStart = eventStart - Math.round((t.rehearsalH + t.installH) * 60);
+  let setupStart = rawSetupStart;
+  let setupDay = 0;
+  if (rawSetupStart < 300) { setupDay = -1; setupStart = 20 * 60 - Math.round(t.installH * 60); }
+  const rehearseStart = eventStart - Math.round(t.rehearsalH * 60);
+  const eventEnd = eventStart + Math.round(t.eventH * 60);
+  const openingH = Math.min(2, Math.max(0.5, Math.round(t.eventH * 0.15 * 2) / 2));
+  const closingH = Math.min(2, Math.max(0.5, Math.round(t.eventH * 0.2 * 2) / 2));
+  const mainH = Math.round((t.eventH - openingH - closingH) * 10) / 10;
+  const openingStart = eventStart;
+  const mainStart = openingStart + Math.round(openingH * 60);
+  const closingStart = mainStart + Math.round(mainH * 60);
+  const teardownStart = eventEnd;
+  const mk = (kind, icon, title, sMin, durH, cues, dayOffset) => {
+    const off = dayOffset || 0;
+    const n = cues.length;
+    const lines = cues.map((text, i) => ({ time: fmtClockDay(Math.round((sMin + Math.round((durH * 60) * i / Math.max(1, n))) / 5) * 5, off), text }));
+    const endMin = sMin + Math.round(durH * 60);
+    return { kind, icon, title, start: fmtClockDay(sMin, off), end: fmtClockDay(endMin, off), hours: durH, cues: lines, timeLabel: `${fmtClockDay(sMin, off)}–${fmtClockDay(endMin, off)}`, dayOffset: off };
+  };
+  const blocks = [
+    mk("setup", "🔧", "셋업", setupStart, t.installH, setupCues, setupDay),
+    mk("rehearsal", "🎚️", "리허설", rehearseStart, t.rehearsalH, rehearsalCues),
+    mk("opening", "🎬", "오프닝", openingStart, openingH, ev.opening),
+    mk("main", "🎪", "본행사", mainStart, mainH, ev.main),
+    mk("closing", "🎤", "마무리", closingStart, closingH, ev.closing),
+    mk("teardown", "🚚", "철수", teardownStart, t.teardownH, teardownCues),
+  ];
+  const L = [];
+  const name = f.eventName || type || "행사";
+  L.push(`[EventAI Pro 진행표·큐시트 초안] ${name}`);
+  const meta = [type || "", f.date || "", f.duration || "", f.audience ? `${Number(f.audience).toLocaleString("ko-KR")}명` : ""].filter(Boolean);
+  if (meta.length) L.push(meta.join(" · "));
+  L.push(`※ 본행사 시작 ${fmtClock(eventStart)} 가정 기준 초안 — 실제 시작 시각에 맞춰 조정하세요.`);
+  if (setupDay === -1) L.push("※ 셋업은 전일(행사 전날) 20:00 완료 기준으로 배치했습니다.");
+  L.push("");
+  blocks.forEach(b => {
+    L.push(`■ ${b.title} ${b.timeLabel} (${b.hours}시간)`);
+    b.cues.forEach(c => L.push(`  ${c.time}  ${c.text}`));
+    L.push("");
+  });
+  L.push(`※ 설치 ${t.installH}시간 · 리허설 ${t.rehearsalH}시간 · 본행사 ${t.eventH}시간 · 철수 ${t.teardownH}시간 = 총 ${t.totalH}시간 (${t.rentalLabel})`);
+  if (t.note) L.push(`※ ${t.note}`);
+  L.push("※ 자동 생성 초안입니다. 실제 행사 프로그램·출연진·현장 여건에 맞춰 수정하세요.");
+  return { empty: false, blocks, text: L.join("\n"), note: "", startLabel: fmtClock(eventStart) };
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
 //  무대 레이아웃 도면 컴포넌트 (SVG 기반)
 // ══════════════════════════════════════════════════════════════════════════════
 function StageLayout({ form, compact }) {
@@ -558,6 +902,7 @@ export default function App() {
   const [quoteNote, setQuoteNote] = useState("");
   const [resultTab, setResultTab] = useState("quote");
   const [copied, setCopied]       = useState(false);
+  const [cueCopied, setCueCopied] = useState(false);
   const [toast, setToast]         = useState("");
   const toastTimer = typeof window !== "undefined" ? window : null;
   const showToast = (msg) => {
@@ -575,6 +920,9 @@ export default function App() {
   const transport  = costs.transport;
   const install    = costs.install;
   const grandTotal = costs.grandTotal;
+  const power = calcPower(equipment, form);
+  const setup = calcSetupTimes(equipment, form);
+  const cue   = buildCueSheet(form, equipment);
 
   const updateQty = (id,qty) => setEquipment(eq => qty<=0 ? eq.filter(e=>e.id!==id) : eq.map(e=>e.id===id?{...e,qty}:e));
   const addItem   = (item)   => setEquipment(eq => { const ex=eq.find(e=>e.id===item.id); return ex?eq.map(e=>e.id===item.id?{...e,qty:e.qty+1}:e):[...eq,{...item,qty:1}]; });
@@ -642,6 +990,12 @@ export default function App() {
     L.push(`설치·철거 작업비 (12%): ${install.toLocaleString()}원`);
     L.push(`합계 (VAT 별도): ${grandTotal.toLocaleString()}원`);
     L.push(`VAT 포함 (10%): ${Math.round(grandTotal * 1.1).toLocaleString()}원`);
+    if (equipment.length) {
+      const pw = calcPower(equipment, form);
+      const st = calcSetupTimes(equipment, form);
+      L.push(`⚡ 필요 전력(추정): ${pw.recommendedKw}kW${pw.recommendedKw > 0 ? ` (${pw.phase})` : ""} · 발전차: ${pw.generator.label}`);
+      L.push(st.empty ? `🚚 설치·철수: 장비 없음 (${st.note})` : `🚚 설치 ${st.installH}시간 / 철수 ${st.teardownH}시간 · 리허설 포함 권장 대관 ${st.totalH}시간 (${st.rentalLabel})`);
+    }
     if (quoteNote) L.push(`비고: ${quoteNote}`);
     L.push(`문의: ${BRAND_LINE} · 📞 ${PHONE_DISPLAY} · ✉️ ${EMAIL}`);
     L.push(RENTAL_LINE);
@@ -681,12 +1035,40 @@ export default function App() {
     }
   };
 
+  // ⏱️ 진행표·큐시트 초안 복사
+  const copyCue = async () => {
+    if (cue.empty) {
+      showToast("행사 유형을 선택하면 큐시트 초안을 복사할 수 있어요");
+      return;
+    }
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(cue.text);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = cue.text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      setCueCopied(true);
+      setTimeout(() => setCueCopied(false), 2000);
+      showToast("⏱️ 큐시트 초안을 복사했어요");
+    } catch {
+      setCueCopied(false);
+      showToast("복사가 막혀 있어요 — 다시 눌러 주세요");
+    }
+  };
+
   // 외부 AI 서버 없이 앱 안에서 즉시 만드는 행사 운영 기획 요약
   const buildLocalPlan = () => {
     const f = form;
     const name = f.eventName || f.eventType || "행사";
     const audience = parseInt(f.audience, 10) || 0;
     const lg = audience >= 2000, xl = audience >= 5000;
+    const pw = calcPower(equipment, f);
+    const st = calcSetupTimes(equipment, f);
+    const cs = buildCueSheet(f, equipment);
     const L = [];
     L.push(`# 🎪 ${name} 행사 운영 기획 요약`);
     L.push("");
@@ -724,7 +1106,24 @@ export default function App() {
       L.push(`- ${ph}: ${arr.slice(0, 3).join(" / ")}`);
     });
     L.push("");
-    L.push("## 7. 다음 단계");
+    L.push("## 7. 전력·설치 시간 (추정)");
+    L.push(`- 필요 전력(추정): ${pw.recommendedKw}kW (피크 ${pw.peakKw}kW × 동시 사용률 80% × 안전 여유 130%) · ${pw.phase}${pw.recommendedKw > 0 ? ` — ${pw.phaseNote}` : ""}`);
+    L.push(`- 발전차 검토: ${pw.generator.label} — ${pw.generator.detail}`);
+    if (st.empty) L.push(`- 설치·철수: 장비 없음 — ${st.note}`);
+    else {
+      L.push(`- 설치 ${st.installH}시간 / 철수 ${st.teardownH}시간 / 리허설 ${st.rehearsalH}시간 / 본행사 ${st.eventH}시간 → 리허설 포함 권장 대관 ${st.totalH}시간 (${st.rentalLabel})`);
+      if (st.note) L.push(`- ${st.note}`);
+    }
+    L.push(`- ${pw.disclaimer}`);
+    L.push("");
+    L.push("## 8. 진행표·큐시트 초안");
+    if (cs.empty) L.push(`- ${cs.note}`);
+    else {
+      L.push(`- 본행사 시작 ${cs.startLabel} 가정 · 셋업 → 리허설 → 오프닝 → 본행사 → 마무리 → 철수 순서 (상세는 기획 요약 탭의 '진행표·큐시트 초안' 카드)`);
+      cs.blocks.forEach(b => { L.push(`- ${b.title} ${b.timeLabel} (${b.hours}시간): ${b.cues.map(c => c.text).join(" / ")}`); });
+    }
+    L.push("");
+    L.push("## 9. 다음 단계");
     L.push(`- 무료 실측·상담: 📞 ${PHONE_DISPLAY} · 💬 문자 문의 · ✉️ ${EMAIL}`);
     L.push(`- ${BRAND_LINE}`);
     L.push(`- ${RENTAL_LINE}`);
@@ -756,13 +1155,14 @@ export default function App() {
           <span style={S.trustChip}>⚡ 전국 당일 대응</span>
           <span style={S.trustChip}>📐 무료 실측·상담</span>
           <span style={S.trustChip}>🧮 151종 장비·인력 단가 즉시 산출</span>
+          <span style={S.trustChip}>⚡ 전력·설치시간·큐시트</span>
         </div>
       </section>
 
       <section style={S.presetSec}>
         <div style={S.presetHd}>
           <b>행사 유형을 고르면 1초 만에 예상 견적</b>
-          <span>탭 한 번 → 예상 견적 · 핵심 장비 · 무대 도면</span>
+          <span>탭 한 번 → 예상 견적 · 필요 전력 · 설치 시간 · 큐시트</span>
         </div>
         <div className="preset-grid">
           {PRESETS.map(p=>(
@@ -791,13 +1191,15 @@ export default function App() {
       </div>
 
       <div style={{background:"#fff",margin:"1rem",borderRadius:"1.2rem",padding:"1.4rem 1rem",boxShadow:"0 2px 12px rgba(0,0,0,0.05)"}}>
-        <h2 style={S.secH}>누르는 즉시 완성되는 4가지</h2>
+        <h2 style={S.secH}>누르는 즉시 완성되는 6가지</h2>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:"0.8rem"}}>
           {[
             {icon:"🧮",t:"즉시 예상 견적",d:"151종 장비·인력 단가 DB로 조건 입력 즉시 산출 · LED·인력·운반·설치 포함"},
+            {icon:"⚡",t:"필요 전력·발전차 판단",d:"장비 구성으로 필요 전력(kW)과 단상·삼상 안내, 발전차·분전반 증설 검토 여부를 추정"},
+            {icon:"🚚",t:"설치·철수·대관 시간",d:"규모·무대·LED·인력 투입에 맞춰 설치·철수 예상 시간과 리허설 포함 권장 대관 시간을 계산"},
+            {icon:"⏱️",t:"진행표·큐시트 초안",d:"행사 유형과 진행 시간에 맞춰 셋업→리허설→본행사→철수 시간대별 큐시트를 자동 생성·복사"},
             {icon:"🏗️",t:"SVG 무대 도면",d:"음향·조명·영상·카메라·FOH 포지션을 규모에 맞춰 자동 배치"},
-            {icon:"📐",t:"LED ㎡ 계산기",d:"가로×세로 입력으로 LED 전광판 면적·단가를 바로 산출해 견적에 반영"},
-            {icon:"✅",t:"D-30 체크리스트 69항목",d:"D-30부터 종료 후까지 8단계 준비 사항을 하나씩 체크"},
+            {icon:"✅",t:"LED ㎡ 계산기 · D-30 체크리스트 69항목",d:"LED 면적·단가를 바로 산출하고, D-30부터 종료 후까지 8단계 준비 사항을 하나씩 체크"},
           ].map(f=>(
             <div key={f.t} style={{background:"#f8faff",borderRadius:"0.8rem",padding:"1rem",border:"1px solid #eef2ff"}}>
               <div style={{fontSize:"1.5rem",marginBottom:"0.35rem"}}>{f.icon}</div>
@@ -825,7 +1227,7 @@ export default function App() {
           <span className="footer-dot" style={S.footerDot}>|</span>
           <a href={`mailto:${EMAIL}`} style={S.footerLink}>✉️ {EMAIL}</a>
         </div>
-        <div style={S.footerNote}>{RENTAL_LINE}<br/>EventAI Pro · 예상 견적 · 무대 도면 · LED ㎡ 계산기 · D-30 체크리스트 69항목</div>
+        <div style={S.footerNote}>{RENTAL_LINE}<br/>EventAI Pro · 예상 견적 · 무대 도면 · LED ㎡ 계산기 · 전력·설치시간 · 큐시트 초안 · D-30 체크리스트 69항목</div>
       </footer>
       {ctaBar}{toastEl}
     </div>
@@ -954,10 +1356,49 @@ export default function App() {
 
         {/* 행사 운영 기획 요약 탭 (앱 안에서 즉시 생성 — 외부 서버 없음) */}
         {resultTab==="plan" && (
-          <div style={S.panel}>
-            <div style={S.panelHd}>📋 행사 운영 기획 요약 — {form.eventName||form.eventType||"행사"}</div>
-            <div style={{padding:"1.2rem",maxHeight:"80vh",overflowY:"auto"}}>{renderMd(buildLocalPlan())}</div>
-          </div>
+          <>
+            <div style={S.panel}>
+              <div style={S.panelHd}>📋 행사 운영 기획 요약 — {form.eventName||form.eventType||"행사"}</div>
+              <div style={{padding:"1.2rem",maxHeight:"80vh",overflowY:"auto"}}>{renderMd(buildLocalPlan())}</div>
+            </div>
+
+            {/* ⏱️ 진행표·큐시트 초안 */}
+            <div style={S.panel}>
+              <div style={{...S.panelHd,flexWrap:"wrap",gap:"0.4rem"}}>
+                <span>⏱️ 진행표·큐시트 초안</span>
+                <button onClick={copyCue} disabled={cue.empty}
+                  style={{padding:"0.32rem 0.7rem",borderRadius:"0.5rem",border:"1.5px solid "+(cueCopied?"#10b981":"#FFD700"),background:cueCopied?"#10b981":(cue.empty?"rgba(255,255,255,0.08)":"transparent"),color:cue.empty?"rgba(255,255,255,0.45)":(cueCopied?"#fff":"#FFD700"),fontWeight:800,fontSize:"0.74rem",cursor:cue.empty?"not-allowed":"pointer",fontFamily:"inherit"}}>
+                  {cueCopied?"✅ 복사됨!":"📋 큐시트 복사"}
+                </button>
+              </div>
+              {cue.empty ? (
+                <div style={{padding:"1.2rem",fontSize:"0.84rem",color:"#64748b",lineHeight:1.6}}>{cue.note}</div>
+              ) : (
+                <div style={{padding:"0.9rem 1rem 1.1rem"}}>
+                  <div style={{fontSize:"0.74rem",color:"#64748b",marginBottom:"0.65rem",lineHeight:1.55}}>
+                    본행사 시작 <b>{cue.startLabel}</b> 가정 · 설치 {setup.installH}h + 리허설 {setup.rehearsalH}h + 본행사 {setup.eventH}h + 철수 {setup.teardownH}h = 총 {setup.totalH}h · 자동 초안이므로 실제 프로그램·시각에 맞춰 조정하세요.
+                  </div>
+                  {cue.blocks.map(b => (
+                    <div key={b.kind} style={{marginBottom:"0.55rem",border:"1px solid #e5e9f5",borderRadius:"0.65rem",overflow:"hidden"}}>
+                      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"0.4rem",padding:"0.4rem 0.65rem",background:CUE_BLOCK_BG[b.kind]||"#f8fafc",fontWeight:800,fontSize:"0.78rem",color:"#1a1a2e"}}>
+                        <span>{b.icon} {b.title}</span>
+                        <span style={{fontWeight:700,fontSize:"0.71rem",whiteSpace:"nowrap",color:"#475569"}}>{b.timeLabel} · {b.hours}h</span>
+                      </div>
+                      <div style={{padding:"0.3rem 0.65rem 0.4rem"}}>
+                        {b.cues.map((c,i)=>(
+                          <div key={i} style={{display:"flex",gap:"0.5rem",fontSize:"0.76rem",lineHeight:1.7,color:"#374151"}}>
+                            <span style={{fontFamily:"monospace",fontSize:"0.69rem",color:"#64748b",minWidth:64,whiteSpace:"nowrap",paddingTop:1}}>{c.time}</span>
+                            <span style={{minWidth:0}}>{c.text}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  <div style={{fontSize:"0.68rem",color:"#94a3b8",lineHeight:1.5}}>※ 자동 생성 초안입니다. 실제 행사 프로그램·출연진·현장 여건에 맞춰 수정하세요.</div>
+                </div>
+              )}
+            </div>
+          </>
         )}
 
         {/* 무대 레이아웃 도면 탭 */}
@@ -974,6 +1415,35 @@ export default function App() {
             <div style={{...S.panelHd,flexWrap:"wrap",gap:"0.25rem 0.6rem"}}>
               <span>🎛️ 예상 견적서 — {form.eventName||form.eventType||"행사"}</span>
               <span style={{color:"#FFD700",fontWeight:900,whiteSpace:"nowrap"}}>{grandTotal.toLocaleString()}원</span>
+            </div>
+
+            {/* ⚡ 필요 전력 · 🚚 설치/철수 핵심 지표 (2칸) */}
+            <div style={{padding:"0.7rem 0.8rem 0",display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))",gap:"0.55rem"}}>
+              <div data-kpi="power" style={{background:"#fffbeb",border:"1px solid #fde68a",borderRadius:"0.8rem",padding:"0.65rem 0.7rem",minWidth:0}}>
+                <div style={{fontSize:"0.7rem",fontWeight:800,color:"#92400e"}}>⚡ 필요 전력 <span style={{fontWeight:600,color:"#b45309"}}>(추정)</span></div>
+                <div style={{fontSize:"1.2rem",fontWeight:900,color:"#1a1a2e",lineHeight:1.2,margin:"0.12rem 0"}}>{power.recommendedKw > 0 ? <>{power.recommendedKw}<span style={{fontSize:"0.74rem",fontWeight:800}}> kW</span></> : "0 kW"}</div>
+                <div style={{fontSize:"0.69rem",color:"#78350f",fontWeight:700,lineHeight:1.45}}>{power.phase !== "—" ? `${power.phase} · ` : ""}{power.phaseNote}</div>
+                <div style={{marginTop:"0.35rem",display:"inline-block",padding:"0.14rem 0.45rem",borderRadius:"2rem",fontSize:"0.65rem",fontWeight:800,background:power.generator.needed?"#fee2e2":"#dcfce7",color:power.generator.needed?"#b91c1c":"#166534"}}>{power.generator.needed?"⚠️ ":"✅ "}{power.generator.label}</div>
+                <div style={{fontSize:"0.63rem",color:"#64748b",lineHeight:1.45,marginTop:"0.3rem"}}>피크 {power.peakKw}kW × 동시 80% × 안전 130%</div>
+                {power.peakKw > 0 && <div style={{fontSize:"0.63rem",color:"#64748b",lineHeight:1.45}}>음향 {power.catKw.sound} · 영상 {power.catKw.video} · 조명 {power.catKw.lighting} · 중계 {power.catKw.relay} · 무대 {power.catKw.stage} kW</div>}
+                <div style={{fontSize:"0.6rem",color:"#9ca3af",lineHeight:1.4,marginTop:"0.25rem"}}>{power.disclaimer}</div>
+              </div>
+              <div data-kpi="setup" style={{background:"#eff6ff",border:"1px solid #bfdbfe",borderRadius:"0.8rem",padding:"0.65rem 0.7rem",minWidth:0}}>
+                <div style={{fontSize:"0.7rem",fontWeight:800,color:"#1e40af"}}>🚚 설치·철수 <span style={{fontWeight:600,color:"#2563eb"}}>(예상)</span></div>
+                {setup.empty ? (
+                  <div style={{fontSize:"0.78rem",color:"#475569",fontWeight:700,marginTop:"0.35rem",lineHeight:1.5}}>장비가 없어 설치·철수 시간이 없습니다.</div>
+                ) : (<>
+                  <div style={{display:"flex",gap:"0.35rem",alignItems:"baseline",flexWrap:"wrap",margin:"0.12rem 0 0.1rem"}}>
+                    <span style={{fontSize:"1.05rem",fontWeight:900,color:"#1a1a2e",lineHeight:1.2}}>설치 {setup.installH}h</span>
+                    <span style={{fontSize:"0.78rem",fontWeight:800,color:"#1e40af"}}>철수 {setup.teardownH}h</span>
+                  </div>
+                  <div style={{fontSize:"0.69rem",color:"#1e3a8a",fontWeight:700,lineHeight:1.45}}>리허설 포함 권장 대관 <b>{setup.totalH}시간</b></div>
+                  <div style={{marginTop:"0.35rem",display:"inline-block",padding:"0.14rem 0.45rem",borderRadius:"2rem",fontSize:"0.65rem",fontWeight:800,background:"#dbeafe",color:"#1e40af"}}>{setup.rentalLabel}</div>
+                  <div style={{fontSize:"0.63rem",color:"#475569",lineHeight:1.45,marginTop:"0.3rem"}}>설치 {setup.installH} + 리허설 {setup.rehearsalH} + 본행사 {setup.eventH} + 철수 {setup.teardownH}시간</div>
+                  {setup.crewMissing && <div style={{fontSize:"0.63rem",color:"#b45309",lineHeight:1.45,marginTop:"0.2rem"}}>기술 인력 미포함 — 기본 2명 기준</div>}
+                  {setup.note && !setup.crewMissing && <div style={{fontSize:"0.63rem",color:"#475569",lineHeight:1.45,marginTop:"0.2rem"}}>{setup.note}</div>}
+                </>)}
+              </div>
             </div>
 
             {/* 무대 도면 미리보기 + 핵심 장비 구성 */}
