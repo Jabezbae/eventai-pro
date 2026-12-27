@@ -573,6 +573,7 @@ export default function App() {
 
   const updateQty = (id,qty) => setEquipment(eq => qty<=0 ? eq.filter(e=>e.id!==id) : eq.map(e=>e.id===id?{...e,qty}:e));
   const addItem   = (item)   => setEquipment(eq => { const ex=eq.find(e=>e.id===item.id); return ex?eq.map(e=>e.id===item.id?{...e,qty:e.qty+1}:e):[...eq,{...item,qty:1}]; });
+  const addLedItem = (item) => setEquipment(eq => { const ex=eq.find(e=>e.id===item.id); return ex?eq.map(e=>e.id===item.id?{...e,qty:item.qty,ledW:item.ledW,ledH:item.ledH}:e):[...eq,{...item}]; });
 
   // 원탭 프리셋: 행사 조건·장비 구성을 즉시 채우고 예상 견적 결과 화면으로 바로 이동
   const applyPreset = (p) => {
@@ -644,10 +645,9 @@ export default function App() {
   };
 
   const buildSmsBody = () => {
-    const title = form.eventName || form.eventType || "행사";
-    const size = form.audience ? `, 규모 ${Number(form.audience).toLocaleString()}명` : "";
-    const totalTxt = equipment.length ? `, 예상 견적 ${grandTotal.toLocaleString()}원(VAT 별도)` : "";
-    return `[펄스(Pulse)] ${title}${size}${totalTxt} 행사 견적 상담 가능할까요?`;
+    const title = (form.eventName || form.eventType || "").replace(/\s*행사$/, "").trim();
+    const detail = [form.audience ? `규모 ${Number(form.audience).toLocaleString()}명` : "", equipment.length ? `예상 견적 ${grandTotal.toLocaleString()}원(VAT 별도)` : ""].filter(Boolean).join(", ");
+    return `[펄스(Pulse)] ${title ? title + " " : ""}행사 견적 상담 가능할까요?${detail ? " — " + detail : ""}`;
   };
   const smsHref = () => `sms:${PHONE}?body=${encodeURIComponent(buildSmsBody())}`;
 
@@ -966,44 +966,20 @@ export default function App() {
         {/* 견적서 탭 */}
         {resultTab==="quote" && (
           <div style={S.panel}>
-            <div style={S.panelHd}>
-              <span>🎛️ 장비·인력 예상 견적서 — {form.eventName||form.eventType||"행사"}</span>
-              <span style={{color:"#FFD700",fontWeight:900}}>{grandTotal.toLocaleString()}원</span>
+            <div style={{...S.panelHd,flexWrap:"wrap",gap:"0.25rem 0.6rem"}}>
+              <span>🎛️ 예상 견적서 — {form.eventName||form.eventType||"행사"}</span>
+              <span style={{color:"#FFD700",fontWeight:900,whiteSpace:"nowrap"}}>{grandTotal.toLocaleString()}원</span>
             </div>
 
-            {/* 예산 초과 안내 */}
-            {form.budget && Number(form.budget) > 0 && grandTotal > Number(form.budget) * 10000 && (
-              <div style={{padding:"0.7rem 1.2rem",background:"#fef2f2",borderBottom:"1px solid #fecaca"}}>
-                <div style={{fontSize:"0.82rem",color:"#b91c1c",fontWeight:700,lineHeight:1.65}}>
-                  ⚠️ 설정 예산 {Number(form.budget).toLocaleString()}만원 대비 {Math.round((grandTotal - Number(form.budget)*10000)/10000).toLocaleString()}만원 초과 — 아래에서 수량을 조절하거나 불필요한 장비를 뺄 수 있습니다.
-                </div>
-                <div style={{fontSize:"0.76rem",color:"#9ca3af",marginTop:"0.2rem"}}>
-                  현재 견적 합계(VAT 별도) {grandTotal.toLocaleString()}원 · 예산 {((Number(form.budget)*10000)).toLocaleString()}원
+            {/* 무대 도면 미리보기 + 핵심 장비 구성 */}
+            <div style={{padding:"0.8rem 1.2rem 0",display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:"0.8rem",alignItems:"start"}}>
+              <div style={{background:"#f8faff",border:"1px solid #e5e9f5",borderRadius:"0.8rem",overflow:"hidden"}}>
+                <div style={{padding:"0.75rem 0.8rem 0",fontWeight:900,fontSize:"0.86rem",color:"#1a1a2e"}}>🏗️ 무대 도면 미리보기</div>
+                <StageLayout form={form} compact/>
+                <div style={{padding:"0 0.8rem 0.75rem",textAlign:"right"}}>
+                  <button onClick={()=>setResultTab("layout")} style={{background:"#fff",border:"1px solid #e5e7eb",borderRadius:"0.5rem",padding:"0.35rem 0.7rem",fontSize:"0.74rem",fontWeight:700,color:"#e94560",cursor:"pointer",fontFamily:"inherit"}}>전체 도면 보기 →</button>
                 </div>
               </div>
-            )}
-
-            {/* 견적 요약 정보 */}
-            <div style={{padding:"0.8rem 1.2rem",background:"#f8f9fa",borderBottom:"1px solid #eee",display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(160px,1fr))",gap:"0.3rem"}}>
-              {[["행사명",form.eventName||"미정"],["행사일",form.date],["장소",form.locationDetail],["관람객",`${form.audience}명`],["장소유형",form.locationTypes.join("·")],
-                ...(form.contactName?[["담당자",form.contactName]]:[]),
-                ...(form.contactPhone?[["연락처",form.contactPhone]]:[]),
-                ...(form.contactEmail?[["이메일",form.contactEmail]]:[])]
-                .map(([k,v])=>(
-                <div key={k} style={{fontSize:"0.8rem"}}><span style={{color:"#999"}}>{k}: </span><b style={{color:"#1a1a2e"}}>{v}</b></div>
-              ))}
-            </div>
-
-            {/* 견적 요약 복사 */}
-            <div style={{padding:"0.6rem 1.2rem 0",display:"flex",justifyContent:"flex-end",gap:"0.4rem"}} className="no-print">
-              <button onClick={copyQuote}
-                style={{padding:"0.4rem 0.85rem",borderRadius:"0.5rem",border:"1.5px solid "+(copied?"#10b981":"#1a1a2e"),background:copied?"#10b981":"#1a1a2e",color:"#fff",fontWeight:700,fontSize:"0.78rem",cursor:"pointer",fontFamily:"inherit",transition:"all 0.2s"}}>
-                {copied?"✅ 복사됨!":"📋 견적 요약 복사"}
-              </button>
-            </div>
-
-            {/* 핵심 장비 구성 + 무대 도면 미리보기 */}
-            <div style={{padding:"0.8rem 1.2rem 0",display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:"0.8rem",alignItems:"start"}}>
               <div style={{background:"#f8faff",border:"1px solid #e5e9f5",borderRadius:"0.8rem",padding:"0.85rem"}}>
                 <div style={{fontWeight:900,fontSize:"0.86rem",color:"#1a1a2e",marginBottom:"0.5rem"}}>⚡ 핵심 장비 구성</div>
                 <div style={{display:"flex",flexWrap:"wrap",gap:"0.3rem",marginBottom:"0.55rem"}}>
@@ -1028,17 +1004,42 @@ export default function App() {
                   총 {equipment.length}종 · {new Set(equipment.map(e=>e.tag)).size}개 분류 · 합계 <b style={{color:"#e94560"}}>{grandTotal.toLocaleString()}원</b> (VAT 별도)
                 </div>
               </div>
-              <div style={{background:"#f8faff",border:"1px solid #e5e9f5",borderRadius:"0.8rem",overflow:"hidden"}}>
-                <StageLayout form={form} compact/>
-                <div style={{padding:"0 0.8rem 0.75rem",textAlign:"right"}}>
-                  <button onClick={()=>setResultTab("layout")} style={{background:"#fff",border:"1px solid #e5e7eb",borderRadius:"0.5rem",padding:"0.35rem 0.7rem",fontSize:"0.74rem",fontWeight:700,color:"#e94560",cursor:"pointer",fontFamily:"inherit"}}>전체 도면 보기 →</button>
+            </div>
+
+            {/* 예산 초과 안내 */}
+            {form.budget && Number(form.budget) > 0 && grandTotal > Number(form.budget) * 10000 && (
+              <div style={{padding:"0.7rem 1.2rem",background:"#fef2f2",borderBottom:"1px solid #fecaca"}}>
+                <div style={{fontSize:"0.82rem",color:"#b91c1c",fontWeight:700,lineHeight:1.65}}>
+                  ⚠️ 설정 예산 {Number(form.budget).toLocaleString()}만원 대비 {Math.round((grandTotal - Number(form.budget)*10000)/10000).toLocaleString()}만원 초과 — 아래에서 수량을 조절하거나 불필요한 장비를 뺄 수 있습니다.
+                </div>
+                <div style={{fontSize:"0.76rem",color:"#9ca3af",marginTop:"0.2rem"}}>
+                  현재 견적 합계(VAT 별도) {grandTotal.toLocaleString()}원 · 예산 {((Number(form.budget)*10000)).toLocaleString()}원
                 </div>
               </div>
+            )}
+
+            {/* 견적 요약 정보 */}
+            <div style={{padding:"0.8rem 1.2rem",background:"#f8f9fa",borderBottom:"1px solid #eee",display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(160px,1fr))",gap:"0.3rem"}}>
+              {[["행사명",form.eventName||form.eventType||"미정"],["행사일",form.date],["장소",form.locationDetail||"미정"],["관람객",`${form.audience}명`],["장소유형",form.locationTypes.join("·")],
+                ...(form.contactName?[["담당자",form.contactName]]:[]),
+                ...(form.contactPhone?[["연락처",form.contactPhone]]:[]),
+                ...(form.contactEmail?[["이메일",form.contactEmail]]:[])]
+                .map(([k,v])=>(
+                <div key={k} style={{fontSize:"0.8rem"}}><span style={{color:"#999"}}>{k}: </span><b style={{color:"#1a1a2e"}}>{v}</b></div>
+              ))}
+            </div>
+
+            {/* 견적 요약 복사 */}
+            <div style={{padding:"0.6rem 1.2rem 0",display:"flex",justifyContent:"flex-end",gap:"0.4rem"}} className="no-print">
+              <button onClick={copyQuote}
+                style={{padding:"0.4rem 0.85rem",borderRadius:"0.5rem",border:"1.5px solid "+(copied?"#10b981":"#1a1a2e"),background:copied?"#10b981":"#1a1a2e",color:"#fff",fontWeight:700,fontSize:"0.78rem",cursor:"pointer",fontFamily:"inherit",transition:"all 0.2s"}}>
+                {copied?"✅ 복사됨!":"📋 견적 요약 복사"}
+              </button>
             </div>
 
             {/* LED 계산기 */}
             <div style={{padding:"0.8rem 1.2rem"}} className="no-print">
-              <LedCalculator onAdd={addItem}/>
+              <LedCalculator onAdd={addLedItem}/>
             </div>
 
             {/* 카테고리별 장비 */}
