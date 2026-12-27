@@ -408,6 +408,8 @@ test("미니앱 UI: 2칸 지표 카드(전력·설치/철수)·추정치 안내 
   assert.ok(mini.src.includes("${renderKpiCards()}"));
   assert.ok(mini.src.includes("${esc(pw.disclaimer)}") && mini.src.includes(`const POWER_DISCLAIMER = "${DISCLAIMER}"`));
   assert.ok(mini.src.includes('const cueBtn = document.getElementById("btn-copy-cue");'));
+  assert.ok(mini.src.includes('id="cue-text-box"') && mini.src.includes('user-select:text'), "복사 실패 시 길게 눌러 복사할 수 있는 선택 가능 텍스트 상자");
+  assert.ok(!mini.src.includes("navigator.clipboard"), "미니앱 화면에서 동작하지 않는 navigator.clipboard 미사용(clipboard_blocked 방지)");
   assert.ok(mini.src.includes("calcPower(state.items, state.form)"));
   assert.ok(mini.src.includes("calcSetupTimes(state.items, state.form)"));
   assert.ok(mini.src.includes("buildCueSheet(state.form, state.items)"));
