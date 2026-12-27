@@ -265,9 +265,14 @@ function todayStr() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+// 인력·스태프 판정: staff 카테고리 19종 + 다른 카테고리에 tag="인력"으로 들어간 18종(총 37종)
+function isStaffItem(e) {
+  return e.category === "staff" || e.tag === "인력";
+}
+
 function calcCosts(items) {
-  const equip = items.filter(e => e.tag !== "인력").reduce((s, e) => s + e.unitPrice * e.qty, 0);
-  const staff = items.filter(e => e.tag === "인력").reduce((s, e) => s + e.unitPrice * e.qty, 0);
+  const equip = items.filter(e => !isStaffItem(e)).reduce((s, e) => s + e.unitPrice * e.qty, 0);
+  const staff = items.filter(e => isStaffItem(e)).reduce((s, e) => s + e.unitPrice * e.qty, 0);
   const transport = Math.round(equip * 0.08);
   const install = Math.round(equip * 0.12);
   const grandTotal = equip + staff + transport + install;
@@ -1193,7 +1198,7 @@ const S = {
   statRow: {display:"flex",justifyContent:"center",gap:"2rem",marginBottom:"2rem",flexWrap:"wrap"},
   stat:    {display:"flex",flexDirection:"column",alignItems:"center",gap:"0.15rem"},
   cta:     {background:"linear-gradient(135deg,#e94560,#c0392b)",color:"#fff",border:"none",borderRadius:"3rem",padding:"0.9rem 2.2rem",fontSize:"1rem",fontWeight:800,cursor:"pointer",boxShadow:"0 8px 24px rgba(233,69,96,0.38)"},
-  secH:    {textAlign:"center",fontSize:"1.25rem",fontWeight:900,color:"#1a1a2e",marginBottom:"1.2rem"},
+  secH:    {textAlign:"center",fontSize:"1.25rem",fontWeight:900,color:"#1a1a2e",marginBottom:"1.2rem",wordBreak:"keep-all"},
   topBar:  {display:"flex",alignItems:"center",justifyContent:"space-between",padding:"0.75rem 1rem",background:"#fff",borderBottom:"1px solid #eee",position:"sticky",top:0,zIndex:10},
   back:    {background:"none",border:"none",color:"#e94560",fontWeight:700,cursor:"pointer",fontSize:"0.88rem"},
   card:    {maxWidth:580,margin:"1.2rem auto 2rem",background:"#fff",borderRadius:"1.2rem",padding:"1.4rem",boxShadow:"0 4px 18px rgba(0,0,0,0.08)"},
