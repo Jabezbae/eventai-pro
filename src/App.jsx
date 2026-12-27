@@ -251,18 +251,69 @@ function autoRecommend(audience, locationTypes) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
+//  펄스(Pulse) 연락처 · 원탭 행사 유형 프리셋 (미니앱과 동일 데이터)
+// ══════════════════════════════════════════════════════════════════════════════
+const PHONE = "01052487014";
+const PHONE_DISPLAY = "010-5248-7014";
+const EMAIL = "jabezbae@naver.com";
+const BRAND_LINE = "펄스(Pulse) · 전국 행사 시스템 전문";
+const RENTAL_LINE = "무대 · 레이어 · 사각/미니트러스 · 조명 · LED · 중계 · 음향 통합 렌탈";
+
+function todayStr() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function calcCosts(items) {
+  const equip = items.filter(e => e.tag !== "인력").reduce((s, e) => s + e.unitPrice * e.qty, 0);
+  const staff = items.filter(e => e.tag === "인력").reduce((s, e) => s + e.unitPrice * e.qty, 0);
+  const transport = Math.round(equip * 0.08);
+  const install = Math.round(equip * 0.12);
+  const grandTotal = equip + staff + transport + install;
+  return { equip, staff, transport, install, grandTotal, vat: Math.round(grandTotal * 0.1) };
+}
+
+const PRESETS = [
+  { key:"corp",     icon:"🏢", title:"기업행사",    desc:"창립기념·세미나·시상식", eventType:"기업 행사",    audience:"300",  budget:"1000", duration:"하루(8시간)", locationTypes:["실내 컨벤션·전시장"], theme:"기업 창립기념·시상식",        specialNote:"무대·프로젝터 스크린·조명·음향 통합 세팅",             extra:[] },
+  { key:"school",   icon:"🏫", title:"학교행사",    desc:"축제·학예회·졸업식",      eventType:"학교 행사",    audience:"1000", budget:"3000", duration:"하루(8시간)", locationTypes:["캠퍼스·학교"],        theme:"학교 축제·학예회·졸업식",    specialNote:"야외 특설무대·캐노피·배너 포함",                   extra:[["st21",4],["st12",4]] },
+  { key:"public",   icon:"🏛️", title:"공공기관",    desc:"기념식·선포식·공식행사", eventType:"공공기관 행사", audience:"300",  budget:"1000", duration:"하루(8시간)", locationTypes:["실내 컨벤션·전시장"], theme:"기념식·선포식 공식행사",      specialNote:"VIP 의전·국민의례·기념영상 동선 포함",              extra:[["sf04",1]] },
+  { key:"festival", icon:"🎪", title:"지역축제",    desc:"야외축제·문화행사",       eventType:"지자체 축제",  audience:"3000", budget:"6000", duration:"하루(8시간)", locationTypes:["야외 공원·광장"],       theme:"지역축제·야외 문화행사",     specialNote:"야외 특설무대·발전기·안전 펜스·LED 대형 스크린 포함", extra:[] },
+  { key:"concert",  icon:"🎤", title:"공연·콘서트", desc:"밴드·음악회·라이브",      eventType:"콘서트·공연",  audience:"1000", budget:"3000", duration:"하루(8시간)", locationTypes:["실내 공연장"],          theme:"밴드·음악회·라이브 공연",    specialNote:"무빙 스팟·레이저 등 공연 연출 조명 강화",             extra:[["li06",4],["li13",2]] },
+  { key:"expo",     icon:"🧱", title:"전시·박람회", desc:"부스·제품발표·팝업",      eventType:"전시회",       audience:"1000", budget:"3000", duration:"하루(8시간)", locationTypes:["실내 컨벤션·전시장"], theme:"전시·박람회·제품발표",       specialNote:"부스 모니터·안내 사이니지·배너 프레임 구성",           extra:[["vi11",6],["st12",4]] },
+];
+
+function recommendForPreset(preset) {
+  const items = autoRecommend(preset.audience, preset.locationTypes);
+  (preset.extra || []).forEach(([id, qty]) => {
+    const spec = Object.values(EQUIPMENT_DB).flat().find(e => e.id === id);
+    if (!spec) return;
+    const ex = items.find(e => e.id === id);
+    if (ex) ex.qty += qty; else items.push({ ...spec, qty });
+  });
+  return items;
+}
+
+// 카드에 바로 보여 줄 예상 견적 (VAT 별도) — 클릭 전에 체감할 수 있게 미리 계산
+PRESETS.forEach(p => { p.estimate = calcCosts(recommendForPreset(p)).grandTotal; });
+
+function topEquipment(items, n = 5) {
+  return [...items].sort((a, b) => b.unitPrice * b.qty - a.unitPrice * a.qty).slice(0, n);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
 //  무대 레이아웃 도면 컴포넌트 (SVG 기반)
 // ══════════════════════════════════════════════════════════════════════════════
-function StageLayout({ form }) {
+function StageLayout({ form, compact }) {
   const audience = parseInt(form.audience) || 500;
   const isOut = form.locationTypes?.some(t => t.includes("야외"));
   const lg = audience >= 2000;
   const xl = audience >= 5000;
 
   return (
-    <div style={{ padding:"1.2rem" }}>
-      <div style={{ fontWeight:800, fontSize:"0.95rem", color:"#1a1a2e", marginBottom:"0.8rem" }}>
-        🏗️ 무대 레이아웃 도면 — {form.eventName||"행사"} ({audience.toLocaleString()}명)
+    <div style={{ padding: compact ? "0.8rem" : "1.2rem" }}>
+      <div style={{ fontWeight:800, fontSize: compact ? "0.84rem" : "0.95rem", color:"#1a1a2e", marginBottom: compact ? "0.5rem" : "0.8rem" }}>
+        🏗️ 무대 레이아웃 도면 — {form.eventName||form.eventType||"행사"} ({audience.toLocaleString()}명)
       </div>
       <svg viewBox="0 0 600 400" style={{ width:"100%", borderRadius:"0.8rem", border:"1px solid #e5e7eb", background:"#f8f9ff" }}>
         {/* 관객석 */}
@@ -359,7 +410,7 @@ function StageLayout({ form }) {
       </svg>
 
       {/* 포지션 범례 표 */}
-      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(180px,1fr))", gap:"0.5rem", marginTop:"0.8rem" }}>
+      {!compact && <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(180px,1fr))", gap:"0.5rem", marginTop:"0.8rem" }}>
         {[
           { icon:"🔊", label:"PA 스피커", pos:"무대 좌우 날개" },
           { icon:"💡", label:"조명 트러스", pos:"무대 상단 행잉" },
@@ -374,7 +425,7 @@ function StageLayout({ form }) {
             <div style={{ color:"#888", fontSize:"0.72rem", marginTop:"0.1rem" }}>{p.pos}</div>
           </div>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -497,14 +548,17 @@ export default function App() {
     budget:"", locationTypes:[], locationDetail:"", theme:"", specialRequests:"",
     contactName:"", contactPhone:"", contactEmail:"",
   });
-  const [aiPlan, setAiPlan]       = useState("");
-  const [aiError, setAiError]     = useState("");
   const [equipment, setEquipment] = useState([]);
-  const [loading, setLoading]     = useState(false);
   const [addTab, setAddTab]       = useState("sound");
   const [quoteNote, setQuoteNote] = useState("");
-  const [resultTab, setResultTab] = useState("plan");
+  const [resultTab, setResultTab] = useState("quote");
   const [copied, setCopied]       = useState(false);
+  const [toast, setToast]         = useState("");
+  const toastTimer = typeof window !== "undefined" ? window : null;
+  const showToast = (msg) => {
+    setToast(msg);
+    if (toastTimer) { clearTimeout(toastTimer.__evToast); toastTimer.__evToast = setTimeout(() => setToast(""), 2400); }
+  };
 
   const up = (k, v) => setForm(f => ({...f, [k]:v}));
   const toggleLocType = (v) => setForm(f => ({
@@ -512,78 +566,42 @@ export default function App() {
     locationTypes: f.locationTypes.includes(v) ? f.locationTypes.filter(t=>t!==v) : [...f.locationTypes, v]
   }));
 
-  const costs = {
-    equip: equipment.filter(e=>e.tag!=="인력").reduce((s,e)=>s+e.unitPrice*e.qty,0),
-    staff: equipment.filter(e=>e.tag==="인력").reduce((s,e)=>s+e.unitPrice*e.qty,0),
-  };
-  const transport  = Math.round(costs.equip * 0.08);
-  const install    = Math.round(costs.equip * 0.12);
-  const grandTotal = costs.equip + costs.staff + transport + install;
+  const costs = calcCosts(equipment);
+  const transport  = costs.transport;
+  const install    = costs.install;
+  const grandTotal = costs.grandTotal;
 
   const updateQty = (id,qty) => setEquipment(eq => qty<=0 ? eq.filter(e=>e.id!==id) : eq.map(e=>e.id===id?{...e,qty}:e));
   const addItem   = (item)   => setEquipment(eq => { const ex=eq.find(e=>e.id===item.id); return ex?eq.map(e=>e.id===item.id?{...e,qty:e.qty+1}:e):[...eq,{...item,qty:1}]; });
 
-  const generate = async () => {
-    setLoading(true); setAiPlan(""); setAiError("");
-    setEquipment(autoRecommend(form.audience, form.locationTypes));
-    const prompt = `당신은 대한민국 최고 이벤트 기획 전문가입니다. 음향·영상·조명·무대 현장 경험이 풍부합니다.
-
-행사 조건:
-- 행사명: ${form.eventName||"행사"} / 유형: ${form.eventType}
-- 일시: ${form.date} (${form.duration}) / 장소: ${form.locationDetail} (${form.locationTypes.join("·")})
-- 관람객: ${form.audience}명 / 예산: ${form.budget}만원
-- 테마: ${form.theme||"없음"} / 특이사항: ${form.specialRequests||"없음"}
-
-# 🎪 ${form.eventName||"행사"} 기획서
-
-## 1. 행사 컨셉 & 핵심 메시지
-## 2. 공간 구성 & 동선 계획 (실내/야외 구분)
-## 3. 프로그램 타임테이블
-| 시간 | 프로그램 | 담당 | 비고 |
-|------|---------|------|------|
-(구체적으로 작성)
-## 4. 운영 인력 배치 계획
-## 5. 예산 배분 가이드 (${form.budget}만원 기준)
-| 항목 | 금액 | 비율 |
-|------|------|------|
-## 6. 협력 업체 섭외 가이드 (광고 업체 연결 예정 항목 표시)
-## 7. 리스크 & 대비책
-
-실무에서 바로 쓸 수 있도록 구체적으로 작성해주세요.`;
-    try {
-      // 배포 경로(base) 기준으로 호출한다. 루트('/') 배포(Vercel·로컬)에서는 기존과 동일하게 "/api/generate".
-      const apiBase = import.meta.env.BASE_URL || "/";
-      const r = await fetch(`${apiBase}api/generate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt }),
-      });
-      // 정적 호스팅(GitHub Pages)에는 API 함수가 없어 POST에 405/404 HTML이 돌아오므로 JSON 파싱을 따로 처리한다.
-      const raw = await r.text();
-      let d = {};
-      let isJson = false;
-      try { d = JSON.parse(raw); isJson = true; } catch { d = {}; }
-      if (!r.ok) {
-        if (!isJson || r.status === 404 || r.status === 405) {
-          throw new Error("지금은 무료 견적 모드로 동작 중입니다(AI 기획서 서버 미연결). 견적서·도면·체크리스트는 그대로 사용할 수 있습니다.");
-        }
-        throw new Error(d.error || "서버 오류");
-      }
-      if (!d.text) throw new Error(d.error || "응답 내용이 비어있습니다.");
-      setAiPlan(d.text);
-      setResultTab("plan");
-    } catch(e){
-      // AI 생성에 실패해도 결과 화면으로 넘어가 견적·도면·체크리스트를 바로 쓸 수 있게 한다
-      setAiError(e.message || "AI 기획서를 생성하지 못했습니다.");
-      setResultTab("quote");
-    }
-    finally{ setLoading(false); setPage("result"); }
+  // 원탭 프리셋: 행사 조건·장비 구성을 즉시 채우고 예상 견적 결과 화면으로 바로 이동
+  const applyPreset = (p) => {
+    setForm({
+      eventName:"", eventType:p.eventType, date:todayStr(), duration:p.duration, audience:p.audience,
+      budget:p.budget, locationTypes:[...p.locationTypes], locationDetail:"", theme:p.theme, specialRequests:p.specialNote,
+      contactName:"", contactPhone:"", contactEmail:"",
+    });
+    setEquipment(recommendForPreset(p));
+    setResultTab("quote");
+    setPage("result");
+    if (typeof window !== "undefined") window.scrollTo(0, 0);
+    showToast(`${p.icon} ${p.title} 예상 견적을 바로 계산했어요`);
   };
 
-  // 견적 요약 텍스트 (클립보드 복사용)
+  // 외부 서버 없이 즉시: 자동 추천 장비로 예상 견적·도면·체크리스트를 바로 연다
+  const generate = () => {
+    setEquipment(autoRecommend(form.audience, form.locationTypes));
+    setResultTab("quote");
+    setPage("result");
+    if (typeof window !== "undefined") window.scrollTo(0, 0);
+    showToast("예상 견적과 무대 도면을 계산했어요");
+  };
+
+  // 견적 요약 텍스트 (클립보드 복사 · 문자 문의 공용)
   const buildQuoteSummary = () => {
     const L = [];
-    L.push(`[EventAI Pro 견적서] ${form.eventName || "행사"}`);
+    L.push(`[EventAI Pro 예상 견적] ${form.eventName || form.eventType || "행사"}`);
+    if (form.eventType) L.push(`행사 유형: ${form.eventType}`);
     L.push(`행사일: ${form.date || "미정"} (${form.duration || "미정"})`);
     L.push(`장소: ${form.locationDetail || "미정"}${form.locationTypes.length ? ` (${form.locationTypes.join("·")})` : ""}`);
     L.push(`관람객: ${form.audience || "-"}명`);
@@ -595,6 +613,13 @@ export default function App() {
     ].filter(Boolean);
     if (contact.length) L.push(contact.join(" / "));
     L.push("");
+    if (equipment.length) {
+      L.push("── 핵심 장비 구성 ──");
+      topEquipment(equipment, 6).forEach(e => {
+        L.push(`  ★ ${e.name}${e.ledW ? ` (${e.ledW}×${e.ledH}m)` : ""} × ${e.qty}${e.unit} = ${(e.unitPrice * e.qty).toLocaleString()}원`);
+      });
+      L.push("");
+    }
     CATEGORIES.forEach(cat => {
       const items = equipment.filter(e => e.category === cat.key);
       if (!items.length) return;
@@ -612,11 +637,25 @@ export default function App() {
     L.push(`합계 (VAT 별도): ${grandTotal.toLocaleString()}원`);
     L.push(`VAT 포함 (10%): ${Math.round(grandTotal * 1.1).toLocaleString()}원`);
     if (quoteNote) L.push(`비고: ${quoteNote}`);
+    L.push(`문의: ${BRAND_LINE} · 📞 ${PHONE_DISPLAY} · ✉️ ${EMAIL}`);
+    L.push(RENTAL_LINE);
     L.push(`견적일: ${new Date().toLocaleDateString("ko-KR")} · EventAI Pro`);
     return L.join("\n");
   };
 
+  const buildSmsBody = () => {
+    const title = form.eventName || form.eventType || "행사";
+    const size = form.audience ? `, 규모 ${Number(form.audience).toLocaleString()}명` : "";
+    const totalTxt = equipment.length ? `, 예상 견적 ${grandTotal.toLocaleString()}원(VAT 별도)` : "";
+    return `[펄스(Pulse)] ${title}${size}${totalTxt} 행사 견적 상담 가능할까요?`;
+  };
+  const smsHref = () => `sms:${PHONE}?body=${encodeURIComponent(buildSmsBody())}`;
+
   const copyQuote = async () => {
+    if (!equipment.length) {
+      showToast("행사 유형을 선택하면 예상 견적을 복사할 수 있어요");
+      return;
+    }
     const text = buildQuoteSummary();
     try {
       if (navigator.clipboard?.writeText) {
@@ -630,70 +669,160 @@ export default function App() {
       }
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+      showToast("📋 견적 요약을 복사했어요");
     } catch {
       setCopied(false);
-      alert("복사에 실패했습니다. 브라우저 권한을 확인한 뒤 다시 시도해 주세요.");
+      showToast("복사가 막혀 있어요 — 견적 탭의 '견적 요약 복사'를 다시 눌러 주세요");
     }
   };
+
+  // 외부 AI 서버 없이 앱 안에서 즉시 만드는 행사 운영 기획 요약
+  const buildLocalPlan = () => {
+    const f = form;
+    const name = f.eventName || f.eventType || "행사";
+    const audience = parseInt(f.audience, 10) || 0;
+    const lg = audience >= 2000, xl = audience >= 5000;
+    const L = [];
+    L.push(`# 🎪 ${name} 행사 운영 기획 요약`);
+    L.push("");
+    L.push("## 1. 행사 개요");
+    L.push(`- 행사 유형: ${f.eventType || "-"} / 일시: ${f.date || "미정"} (${f.duration || "미정"})`);
+    L.push(`- 장소: ${f.locationDetail || "미정"}${f.locationTypes.length ? ` (${f.locationTypes.join(" · ")})` : ""}`);
+    L.push(`- 관람 규모: ${audience.toLocaleString()}명 / 예산: ${f.budget ? Number(f.budget).toLocaleString() + "만원" : "미정"}`);
+    L.push(`- 테마·컨셉: ${f.theme || "-"} / 특이사항: ${f.specialRequests || "-"}`);
+    L.push("");
+    L.push("## 2. 예상 견적 요약");
+    L.push(`- 장비·기자재 렌탈: ${costs.equip.toLocaleString()}원 / 인력·스태프 비용: ${costs.staff.toLocaleString()}원`);
+    L.push(`- 운반·물류비 (8%): ${transport.toLocaleString()}원 / 설치·철거 작업비 (12%): ${install.toLocaleString()}원`);
+    L.push(`- 합계 (VAT 별도): ${grandTotal.toLocaleString()}원 · VAT 포함: ${Math.round(grandTotal * 1.1).toLocaleString()}원`);
+    L.push("");
+    L.push("## 3. 핵심 장비 구성 (금액 상위)");
+    topEquipment(equipment, 8).forEach(e => {
+      L.push(`- ${e.name}${e.ledW ? ` (${e.ledW}×${e.ledH}m)` : ""} × ${e.qty}${e.unit} = ${(e.unitPrice * e.qty).toLocaleString()}원`);
+    });
+    L.push("");
+    L.push("## 4. 카테고리별 구성");
+    CATEGORIES.forEach(cat => {
+      const items = equipment.filter(e => e.category === cat.key);
+      if (!items.length) return;
+      const sum = items.reduce((s, e) => s + e.unitPrice * e.qty, 0);
+      L.push(`- ${cat.icon} ${cat.label}: ${items.length}종 · ${sum.toLocaleString()}원`);
+    });
+    L.push("");
+    L.push("## 5. 무대·공간 구성 (자동 도면 기준)");
+    L.push(`- 무대 크기: ${xl ? "12×8m" : lg ? "10×7m" : "8×6m"} / 관객석 ${audience.toLocaleString()}명 수용`);
+    L.push("- 배치: PA L/R 메인 스피커(무대 좌우 날개) · 조명 트러스(무대 상단) · LED 전광판/스크린(무대 후면) · FOH 믹싱(관객석 중앙 후방) · 모니터 웨지(무대 전면)");
+    L.push("");
+    L.push("## 6. D-30 추천 운영 일정");
+    ["D-30", "D-14", "D-7", "D-1", "당일 오전"].forEach(ph => {
+      const arr = CHECKLIST_DATA[ph] || [];
+      L.push(`- ${ph}: ${arr.slice(0, 3).join(" / ")}`);
+    });
+    L.push("");
+    L.push("## 7. 다음 단계");
+    L.push(`- 무료 실측·상담: 📞 ${PHONE_DISPLAY} · 💬 문자 문의 · ✉️ ${EMAIL}`);
+    L.push(`- ${BRAND_LINE}`);
+    L.push(`- ${RENTAL_LINE}`);
+    return L.join("\n");
+  };
+
+  const ctaBar = (
+    <nav className="cta-bar no-print" style={S.ctaBar} aria-label="빠른 상담">
+      <button type="button" onClick={copyQuote} style={{...S.ctaBtn, ...S.ctaCopy}}>📋 견적 복사</button>
+      <a href={`tel:${PHONE}`} style={{...S.ctaBtn, ...S.ctaCall}}>📞 전화 문의</a>
+      <a href={smsHref()} style={{...S.ctaBtn, ...S.ctaSms}}>💬 문자 문의</a>
+    </nav>
+  );
+  const toastEl = toast ? <div key={toast} style={S.toast} role="status">{toast}</div> : null;
 
   // ── 홈 ─────────────────────────────────────────────────────────────────
   if (page==="home") return (
     <div style={S.wrap}><style>{CSS}</style>
-      <div style={S.hero}>
-        <div style={S.badge}>🎪 음향·영상·중계·조명·무대 전문 AI 플랫폼</div>
-        <h1 style={S.heroH1}>AI 행사 기획서 &<br/><span style={{color:"#FFD700"}}>전문 장비 견적 자동화</span></h1>
-        <p style={S.heroP}>100+ 전문 장비 DB · 무대 레이아웃 도면 · D-30 체크리스트<br/>규모별 자동 추천 · LED 전광판 ㎡ 계산 · 즉시 PDF 출력</p>
-        <div style={S.statRow}>
-          {[["100+","장비 항목"],["6","전문 카테고리"],["도면","무대 레이아웃"],["D-30","체크리스트"]].map(([n,l])=>(
-            <div key={l} style={S.stat}><b style={{fontSize:"1.3rem",color:"#FFD700"}}>{n}</b><span style={{fontSize:"0.72rem",color:"rgba(255,255,255,0.6)"}}>{l}</span></div>
-          ))}
-        </div>
-        <button style={S.cta} onClick={()=>setPage("planner")}>무료로 시작하기 →</button>
+      <div style={S.homeBar}>
+        <div style={S.homeBrand}>🎪 <b>펄스(Pulse)</b> <span style={{opacity:0.72,fontWeight:600}}>EventAI Pro</span></div>
+        <a href={`tel:${PHONE}`} style={S.homeCall}>📞 {PHONE_DISPLAY}</a>
       </div>
 
-      <div style={{padding:"2rem 1.2rem"}}>
-        <h2 style={S.secH}>6대 전문 카테고리</h2>
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:"0.8rem"}}>
+      <section style={S.hero2}>
+        <div style={S.heroBadge}>전국 행사 시스템 전문 | 펄스(Pulse)</div>
+        <h1 style={S.heroH1b}>행사 유형만 누르면<br/><span style={{color:"#FFD700"}}>예상 견적·무대 도면 즉시</span></h1>
+        <p style={S.heroSubb}>{RENTAL_LINE}</p>
+        <div style={S.trustRow}>
+          <span style={S.trustChip}>⚡ 전국 당일 대응</span>
+          <span style={S.trustChip}>📐 무료 실측·상담</span>
+          <span style={S.trustChip}>🧮 151종 장비·인력 단가 즉시 산출</span>
+        </div>
+      </section>
+
+      <section style={S.presetSec}>
+        <div style={S.presetHd}>
+          <b>행사 유형을 고르면 1초 만에 예상 견적</b>
+          <span>탭 한 번 → 예상 견적 · 핵심 장비 · 무대 도면</span>
+        </div>
+        <div className="preset-grid">
+          {PRESETS.map(p=>(
+            <button key={p.key} type="button" onClick={()=>applyPreset(p)} style={S.presetCard}>
+              <span style={{fontSize:"1.45rem",lineHeight:1}}>{p.icon}</span>
+              <span style={S.presetTitle}>{p.title}</span>
+              <span style={S.presetDesc}>{p.desc}</span>
+              <span style={S.presetPrice}>예상 {Math.round(p.estimate/10000).toLocaleString()}만원~</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" style={S.manualBtn} onClick={()=>{setStep(1);setPage("planner");}}>✍️ 직접 3단계로 조건 입력하기</button>
+      </section>
+
+      <div style={{padding:"1.6rem 1.2rem 0.4rem"}}>
+        <h2 style={S.secH}>6대 전문 카테고리 · 151종 장비·인력 단가</h2>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:"0.7rem"}}>
           {CATEGORIES.map(c=>(
-            <div key={c.key} style={{background:"#fff",borderRadius:"0.8rem",padding:"1.2rem 0.8rem",textAlign:"center",boxShadow:"0 2px 10px rgba(0,0,0,0.06)",borderTop:`4px solid ${c.color}`}}>
-              <div style={{fontSize:"2rem",marginBottom:"0.4rem"}}>{c.icon}</div>
-              <div style={{fontWeight:800,fontSize:"0.9rem",color:"#1a1a2e"}}>{c.label}</div>
+            <div key={c.key} style={{background:"#fff",borderRadius:"0.8rem",padding:"1rem 0.8rem",textAlign:"center",boxShadow:"0 2px 10px rgba(0,0,0,0.06)",borderTop:`4px solid ${c.color}`}}>
+              <div style={{fontSize:"1.8rem",marginBottom:"0.3rem"}}>{c.icon}</div>
+              <div style={{fontWeight:800,fontSize:"0.88rem",color:"#1a1a2e"}}>{c.label}</div>
               <div style={{fontSize:"0.72rem",color:"#888",marginTop:"0.2rem"}}>{EQUIPMENT_DB[c.key].length}개 항목</div>
             </div>
           ))}
         </div>
       </div>
 
-      <div style={{background:"#f8faff",margin:"0 1rem",borderRadius:"1.2rem",padding:"1.5rem"}}>
-        <h2 style={S.secH}>신규 기능 ✨</h2>
+      <div style={{background:"#fff",margin:"1rem",borderRadius:"1.2rem",padding:"1.4rem 1rem",boxShadow:"0 2px 12px rgba(0,0,0,0.05)"}}>
+        <h2 style={S.secH}>누르는 즉시 완성되는 4가지</h2>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:"0.8rem"}}>
           {[
-            {icon:"🏗️",t:"무대 레이아웃 도면",d:"SVG 기반 음향·조명·영상 포지션 자동 생성"},
-            {icon:"✅",t:"D-30 체크리스트",d:"D-30부터 종료 후까지 단계별 체크리스트"},
-            {icon:"📐",t:"LED ㎡ 계산기",d:"가로×세로 입력으로 LED 전광판 면적·단가 자동 산출"},
-            {icon:"📍",t:"장소 다중 선택",d:"실내+야외 복합 행사 동시 선택 지원"},
+            {icon:"🧮",t:"즉시 예상 견적",d:"151종 장비·인력 단가 DB로 조건 입력 즉시 산출 · LED·인력·운반·설치 포함"},
+            {icon:"🏗️",t:"SVG 무대 도면",d:"음향·조명·영상·카메라·FOH 포지션을 규모에 맞춰 자동 배치"},
+            {icon:"📐",t:"LED ㎡ 계산기",d:"가로×세로 입력으로 LED 전광판 면적·단가를 바로 산출해 견적에 반영"},
+            {icon:"✅",t:"D-30 체크리스트 69항목",d:"D-30부터 종료 후까지 8단계 준비 사항을 하나씩 체크"},
           ].map(f=>(
-            <div key={f.t} style={{background:"#fff",borderRadius:"0.8rem",padding:"1rem",boxShadow:"0 1px 6px rgba(0,0,0,0.05)"}}>
-              <div style={{fontSize:"1.6rem",marginBottom:"0.4rem"}}>{f.icon}</div>
+            <div key={f.t} style={{background:"#f8faff",borderRadius:"0.8rem",padding:"1rem",border:"1px solid #eef2ff"}}>
+              <div style={{fontSize:"1.5rem",marginBottom:"0.35rem"}}>{f.icon}</div>
               <div style={{fontWeight:800,fontSize:"0.88rem",color:"#1a1a2e",marginBottom:"0.3rem"}}>{f.t}</div>
-              <div style={{fontSize:"0.78rem",color:"#666",lineHeight:1.5}}>{f.d}</div>
+              <div style={{fontSize:"0.78rem",color:"#555",lineHeight:1.55}}>{f.d}</div>
             </div>
           ))}
         </div>
       </div>
 
-      <div style={{textAlign:"center",padding:"2rem"}}>
-        <button style={S.cta} onClick={()=>setPage("planner")}>지금 바로 견적 만들기 🎛️</button>
+      <div style={{background:"#1a1a2e",color:"#fff",margin:"0 1rem 1.2rem",borderRadius:"1.2rem",padding:"1.4rem 1.1rem",textAlign:"center"}}>
+        <div style={{fontWeight:900,fontSize:"1.02rem",marginBottom:"0.35rem"}}>전국 어디든 · 무료 실측 상담</div>
+        <div style={{fontSize:"0.8rem",color:"rgba(255,255,255,0.78)",lineHeight:1.6}}>행사 규모와 장소만 알려 주시면 맞춤 견적과 무대 도면을 바로 보내 드립니다.</div>
+        <div style={{display:"flex",gap:"0.5rem",justifyContent:"center",marginTop:"0.9rem",flexWrap:"wrap"}}>
+          <a href={`tel:${PHONE}`} style={{...S.cta,textDecoration:"none",padding:"0.7rem 1.4rem",fontSize:"0.88rem"}}>📞 {PHONE_DISPLAY}</a>
+          <a href={`mailto:${EMAIL}`} style={{background:"rgba(255,255,255,0.14)",color:"#fff",border:"1px solid rgba(255,255,255,0.3)",borderRadius:"3rem",padding:"0.7rem 1.4rem",fontSize:"0.88rem",fontWeight:700,textDecoration:"none"}}>✉️ 이메일 문의</a>
+        </div>
       </div>
+
       <footer style={S.footer}>
         <div style={S.footerBrand}>🎪 <b>펄스(Pulse)</b> · EventAI Pro</div>
+        <div style={S.footerTag}>{BRAND_LINE}</div>
         <div className="footer-contact" style={S.footerContact}>
-          <a href="tel:010-5248-7014" style={S.footerLink}>📞 010-5248-7014</a>
+          <a href={`tel:${PHONE}`} style={S.footerLink}>📞 {PHONE_DISPLAY}</a>
           <span className="footer-dot" style={S.footerDot}>|</span>
-          <a href="mailto:jabezbae@naver.com" style={S.footerLink}>✉️ jabezbae@naver.com</a>
+          <a href={`mailto:${EMAIL}`} style={S.footerLink}>✉️ {EMAIL}</a>
         </div>
-        <div style={S.footerNote}>EventAI Pro v4 · 음향·영상·중계·조명·무대 전문 플랫폼 · Powered by Claude AI</div>
+        <div style={S.footerNote}>{RENTAL_LINE}<br/>EventAI Pro · 예상 견적 · 무대 도면 · LED ㎡ 계산기 · D-30 체크리스트 69항목</div>
       </footer>
+      {ctaBar}{toastEl}
     </div>
   );
 
@@ -702,8 +831,8 @@ export default function App() {
     <div style={S.wrap}><style>{CSS}</style>
       <div style={S.topBar}>
         <button style={S.back} onClick={()=>setPage("home")}>← 홈</button>
-        <b style={{fontSize:"1rem"}}>행사 정보 입력</b>
-        <div style={{width:48}}/>
+        <b style={{fontSize:"0.95rem"}}>행사 정보 입력</b>
+        <span style={{fontSize:"0.68rem",color:"#94a3b8",fontWeight:700}}>펄스(Pulse) · 전국</span>
       </div>
 
       {/* 스텝바 */}
@@ -727,7 +856,7 @@ export default function App() {
           <FL>행사 이름</FL>
           <FI placeholder="예: 2025 대구 봄 축제" value={form.eventName} onChange={e=>up("eventName",e.target.value)}/>
           <FL>행사 종류 *</FL>
-          <Chips opts={["지자체 축제","기업 행사","대학 축제","콘서트·공연","전시회","체육 행사","종교 행사","기타"]} val={form.eventType} set={v=>up("eventType",v)}/>
+          <Chips opts={["지자체 축제","기업 행사","대학 축제","학교 행사","공공기관 행사","콘서트·공연","전시회","체육 행사","종교 행사","기타"]} val={form.eventType} set={v=>up("eventType",v)}/>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0.8rem"}}>
             <div><FL>행사 날짜 *</FL><FI type="date" value={form.date} onChange={e=>up("date",e.target.value)}/></div>
             <div><FL>행사 기간 *</FL>
@@ -772,8 +901,8 @@ export default function App() {
               );
             })}
           </div>
-          <FL>행사 장소명 * <span style={{fontWeight:400,color:"#e94560",fontSize:"0.75rem"}}>(필수 — 입력하면 버튼 활성화)</span></FL>
-          <FI placeholder="예: 두류공원, 엑스코, 계명대학교..." value={form.locationDetail} onChange={e=>up("locationDetail",e.target.value)}/>
+          <FL>행사 장소명 <span style={{fontWeight:400,color:"#10b981",fontSize:"0.75rem"}}>(선택 — 모르면 비워 두셔도 예상 견적이 나옵니다)</span></FL>
+          <FI placeholder="예: ○○컨벤션센터, 시청 광장, ○○대학교..." value={form.locationDetail} onChange={e=>up("locationDetail",e.target.value)}/>
 
           {form.locationTypes.length > 0 && (
             <div style={{background:"#f0f7ff",borderRadius:"0.6rem",padding:"0.6rem 0.8rem",marginBottom:"0.5rem",fontSize:"0.8rem",color:"#1e40af"}}>
@@ -789,13 +918,14 @@ export default function App() {
           </div>
           <div style={{display:"flex",gap:"0.5rem",marginTop:"0.8rem"}}>
             <SB onClick={()=>setStep(2)}>← 이전</SB>
-            <button disabled={!form.locationDetail||loading} onClick={generate}
-              style={{...S.pb,flex:1,...(!form.locationDetail||loading?S.pbOff:{}),display:"flex",alignItems:"center",justifyContent:"center",gap:"0.4rem"}}>
-              {loading?<><span style={{animation:"spin 1s linear infinite",display:"inline-block"}}>⚙️</span>AI 생성 중...</>:"✨ AI 기획서 + 전체 견적 생성!"}
+            <button onClick={generate}
+              style={{...S.pb,flex:1,display:"flex",alignItems:"center",justifyContent:"center",gap:"0.4rem"}}>
+              🎛️ 예상 견적 · 무대 도면 바로 보기 →
             </button>
           </div>
         </>}
       </div>
+      {ctaBar}{toastEl}
     </div>
   );
 
@@ -807,7 +937,7 @@ export default function App() {
       <div style={{...S.topBar,gap:"0.3rem",flexWrap:"wrap"}} className="no-print">
         <button style={S.back} onClick={()=>{setPage("planner");setStep(1);}}>← 다시</button>
         <div style={{display:"flex",gap:"0.3rem",flexWrap:"wrap"}}>
-          {[["plan","📋 기획서"],["layout","🏗️ 도면"],["quote","🎛️ 견적"],["checklist","✅ 체크리스트"]].map(([k,l])=>(
+          {[["plan","📋 기획 요약"],["layout","🏗️ 도면"],["quote","🎛️ 견적"],["checklist","✅ 체크리스트"]].map(([k,l])=>(
             <button key={k} onClick={()=>setResultTab(k)}
               style={{...S.tabBtn,...(resultTab===k?S.tabOn:{}),fontSize:"0.75rem",padding:"0.35rem 0.6rem"}}>{l}</button>
           ))}
@@ -817,35 +947,11 @@ export default function App() {
 
       <div style={{maxWidth:1100,margin:"0 auto",padding:"0.8rem"}}>
 
-        {/* AI 생성 오류 안내 + 재시도 */}
-        {aiError && (
-          <div className="no-print" style={{background:"#fff7ed",border:"1.5px solid #f59e0b",borderRadius:"0.8rem",padding:"0.9rem 1rem",marginBottom:"0.8rem",display:"flex",alignItems:"center",justifyContent:"space-between",gap:"0.8rem",flexWrap:"wrap"}}>
-            <div style={{flex:1,minWidth:220}}>
-              <div style={{fontWeight:800,fontSize:"0.88rem",color:"#9a3412",marginBottom:"0.25rem"}}>⚠️ AI 기획서를 생성하지 못했습니다</div>
-              <div style={{fontSize:"0.8rem",color:"#7c2d12",lineHeight:1.6}}>{aiError}</div>
-              <div style={{fontSize:"0.78rem",color:"#92400e",marginTop:"0.35rem"}}>견적·도면·체크리스트는 자동 생성된 그대로 사용할 수 있습니다. 기획서만 다시 시도해 주세요.</div>
-            </div>
-            <button onClick={generate} disabled={loading}
-              style={{padding:"0.5rem 0.9rem",borderRadius:"0.6rem",border:"none",background:loading?"#ccc":"#f59e0b",color:"#fff",fontWeight:800,fontSize:"0.8rem",cursor:loading?"not-allowed":"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
-              {loading?"⏳ 생성 중...":"🔄 AI 기획서 다시 생성"}
-            </button>
-          </div>
-        )}
-
-        {/* 기획서 탭 */}
+        {/* 행사 운영 기획 요약 탭 (앱 안에서 즉시 생성 — 외부 서버 없음) */}
         {resultTab==="plan" && (
           <div style={S.panel}>
-            <div style={S.panelHd}>📋 AI 행사 기획서 — {form.eventName||"행사"}</div>
-            {aiPlan ? (
-              <div style={{padding:"1.2rem",maxHeight:"80vh",overflowY:"auto"}}>{renderMd(aiPlan)}</div>
-            ) : (
-              <div style={{padding:"1.8rem 1.2rem",textAlign:"center",color:"#666",fontSize:"0.86rem",lineHeight:1.9}}>
-                <div style={{fontSize:"1.6rem",marginBottom:"0.4rem"}}>📄</div>
-                {aiError
-                  ? <>AI 기획서를 불러오지 못했습니다.<br/>화면 위의 <b>🔄 AI 기획서 다시 생성</b> 버튼으로 재시도할 수 있고,<br/>견적·도면·체크리스트 탭은 그대로 사용할 수 있습니다.</>
-                  : <>아직 기획서가 없습니다. <b>📋</b> 탭에서 AI 생성을 먼저 실행해 주세요.</>}
-              </div>
-            )}
+            <div style={S.panelHd}>📋 행사 운영 기획 요약 — {form.eventName||form.eventType||"행사"}</div>
+            <div style={{padding:"1.2rem",maxHeight:"80vh",overflowY:"auto"}}>{renderMd(buildLocalPlan())}</div>
           </div>
         )}
 
@@ -861,7 +967,7 @@ export default function App() {
         {resultTab==="quote" && (
           <div style={S.panel}>
             <div style={S.panelHd}>
-              <span>🎛️ 장비·인력 견적서 — {form.eventName||"행사"}</span>
+              <span>🎛️ 장비·인력 예상 견적서 — {form.eventName||form.eventType||"행사"}</span>
               <span style={{color:"#FFD700",fontWeight:900}}>{grandTotal.toLocaleString()}원</span>
             </div>
 
@@ -894,6 +1000,40 @@ export default function App() {
                 style={{padding:"0.4rem 0.85rem",borderRadius:"0.5rem",border:"1.5px solid "+(copied?"#10b981":"#1a1a2e"),background:copied?"#10b981":"#1a1a2e",color:"#fff",fontWeight:700,fontSize:"0.78rem",cursor:"pointer",fontFamily:"inherit",transition:"all 0.2s"}}>
                 {copied?"✅ 복사됨!":"📋 견적 요약 복사"}
               </button>
+            </div>
+
+            {/* 핵심 장비 구성 + 무대 도면 미리보기 */}
+            <div style={{padding:"0.8rem 1.2rem 0",display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:"0.8rem",alignItems:"start"}}>
+              <div style={{background:"#f8faff",border:"1px solid #e5e9f5",borderRadius:"0.8rem",padding:"0.85rem"}}>
+                <div style={{fontWeight:900,fontSize:"0.86rem",color:"#1a1a2e",marginBottom:"0.5rem"}}>⚡ 핵심 장비 구성</div>
+                <div style={{display:"flex",flexWrap:"wrap",gap:"0.3rem",marginBottom:"0.55rem"}}>
+                  {CATEGORIES.map(cat=>{
+                    const items = equipment.filter(e=>e.category===cat.key);
+                    if (!items.length) return null;
+                    const sum = items.reduce((s,e)=>s+e.unitPrice*e.qty,0);
+                    return (
+                      <span key={cat.key} style={{background:"#fff",border:"1px solid #e5e7eb",borderRadius:"2rem",padding:"0.2rem 0.55rem",fontSize:"0.7rem",fontWeight:700,color:"#374151"}}>
+                        {cat.icon} {cat.label} <b style={{color:cat.color}}>{items.length}종 · {(sum/10000).toFixed(0)}만</b>
+                      </span>
+                    );
+                  })}
+                </div>
+                {topEquipment(equipment, 5).map(e=>(
+                  <div key={e.id} style={{display:"flex",justifyContent:"space-between",gap:"0.5rem",fontSize:"0.78rem",padding:"0.28rem 0",borderTop:"1px dashed #e5e7eb"}}>
+                    <span style={{color:"#374151",minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{e.name}</span>
+                    <b style={{color:"#1a1a2e",whiteSpace:"nowrap"}}>×{e.qty} · {(e.unitPrice*e.qty/10000).toFixed(0)}만</b>
+                  </div>
+                ))}
+                <div style={{marginTop:"0.5rem",fontSize:"0.74rem",color:"#64748b",lineHeight:1.55}}>
+                  총 {equipment.length}종 · {new Set(equipment.map(e=>e.tag)).size}개 분류 · 합계 <b style={{color:"#e94560"}}>{grandTotal.toLocaleString()}원</b> (VAT 별도)
+                </div>
+              </div>
+              <div style={{background:"#f8faff",border:"1px solid #e5e9f5",borderRadius:"0.8rem",overflow:"hidden"}}>
+                <StageLayout form={form} compact/>
+                <div style={{padding:"0 0.8rem 0.75rem",textAlign:"right"}}>
+                  <button onClick={()=>setResultTab("layout")} style={{background:"#fff",border:"1px solid #e5e7eb",borderRadius:"0.5rem",padding:"0.35rem 0.7rem",fontSize:"0.74rem",fontWeight:700,color:"#e94560",cursor:"pointer",fontFamily:"inherit"}}>전체 도면 보기 →</button>
+                </div>
+              </div>
             </div>
 
             {/* LED 계산기 */}
@@ -1009,11 +1149,12 @@ export default function App() {
         {/* 체크리스트 탭 */}
         {resultTab==="checklist" && (
           <div style={S.panel}>
-            <div style={S.panelHd}>✅ D-DAY 체크리스트 — {form.eventName||"행사"}</div>
+            <div style={S.panelHd}>✅ D-DAY 체크리스트 — {form.eventName||form.eventType||"행사"}</div>
             <Checklist/>
           </div>
         )}
       </div>
+      {ctaBar}{toastEl}
     </div>
   );
 }
@@ -1079,15 +1220,41 @@ const S = {
   footerLink:   {color:"#FFD700",textDecoration:"none",fontWeight:700,whiteSpace:"nowrap"},
   footerDot:    {color:"rgba(255,255,255,0.25)"},
   footerNote:   {fontSize:"0.74rem",color:"rgba(255,255,255,0.55)",lineHeight:1.6},
+  footerTag:    {fontSize:"0.8rem",color:"#FFD700",fontWeight:700,marginBottom:"0.55rem"},
+  homeBar:  {display:"flex",alignItems:"center",justifyContent:"space-between",gap:"0.5rem",padding:"0.6rem 0.9rem",background:"#0f0c29",color:"#fff"},
+  homeBrand:{fontSize:"0.92rem",display:"flex",alignItems:"center",gap:"0.3rem",whiteSpace:"nowrap"},
+  homeCall: {color:"#FFD700",textDecoration:"none",fontWeight:800,fontSize:"0.8rem",whiteSpace:"nowrap"},
+  hero2:    {background:"linear-gradient(135deg,#0f0c29 0%,#302b63 60%,#1a1a3e 100%)",padding:"1.05rem 1rem 1rem",textAlign:"center",color:"#fff"},
+  heroBadge:{display:"inline-block",background:"rgba(255,215,0,0.14)",border:"1px solid rgba(255,215,0,0.45)",color:"#FFD700",borderRadius:"2rem",padding:"0.22rem 0.8rem",fontSize:"0.7rem",fontWeight:800,marginBottom:"0.5rem"},
+  heroH1b:  {fontSize:"clamp(1.35rem,6.2vw,2.3rem)",fontWeight:900,lineHeight:1.22,margin:"0 0 0.45rem",letterSpacing:"-0.02em"},
+  heroSubb: {fontSize:"0.74rem",color:"rgba(255,255,255,0.78)",lineHeight:1.5,margin:"0 0 0.6rem",wordBreak:"keep-all"},
+  trustRow: {display:"flex",flexWrap:"wrap",justifyContent:"center",gap:"0.3rem"},
+  trustChip:{background:"rgba(255,255,255,0.12)",border:"1px solid rgba(255,255,255,0.22)",borderRadius:"2rem",padding:"0.24rem 0.6rem",fontSize:"0.68rem",fontWeight:700,color:"#fff",whiteSpace:"nowrap"},
+  presetSec:{padding:"0.85rem 0.8rem 0.3rem"},
+  presetHd: {display:"flex",flexDirection:"column",alignItems:"center",gap:"0.1rem",marginBottom:"0.55rem",fontSize:"0.9rem",color:"#1a1a2e",textAlign:"center"},
+  presetCard:{background:"#fff",border:"1.5px solid #e7e9f2",borderRadius:"0.95rem",padding:"0.7rem 0.45rem 0.6rem",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:"0.14rem",cursor:"pointer",fontFamily:"inherit",boxShadow:"0 3px 10px rgba(26,26,46,0.06)",minHeight:98,color:"#1a1a2e",textAlign:"center"},
+  presetTitle:{fontWeight:900,fontSize:"0.92rem",letterSpacing:"-0.01em"},
+  presetDesc: {fontSize:"0.66rem",color:"#64748b",lineHeight:1.3},
+  presetPrice:{fontSize:"0.67rem",fontWeight:800,color:"#e94560",marginTop:"0.1rem"},
+  manualBtn:{display:"block",width:"100%",marginTop:"0.55rem",padding:"0.62rem",borderRadius:"0.75rem",border:"1.5px dashed #cbd5e1",background:"#fff",color:"#475569",fontWeight:700,fontSize:"0.8rem",cursor:"pointer",fontFamily:"inherit"},
+  ctaBar:   {position:"fixed",left:0,right:0,bottom:0,zIndex:50,display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:"0.4rem",padding:"0.5rem 0.6rem calc(0.5rem + env(safe-area-inset-bottom))",background:"rgba(255,255,255,0.97)",borderTop:"1px solid #e5e7eb",boxShadow:"0 -4px 16px rgba(15,23,42,0.1)",maxWidth:1100,margin:"0 auto"},
+  ctaBtn:   {display:"flex",alignItems:"center",justifyContent:"center",minHeight:46,borderRadius:"0.7rem",fontSize:"0.8rem",fontWeight:800,textDecoration:"none",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap",border:"none",padding:"0 0.2rem"},
+  ctaCopy:  {background:"#1a1a2e",color:"#fff"},
+  ctaCall:  {background:"#e94560",color:"#fff"},
+  ctaSms:   {background:"#059669",color:"#fff"},
+  toast:    {position:"fixed",left:"50%",bottom:"calc(76px + env(safe-area-inset-bottom))",transform:"translateX(-50%)",background:"#111827",color:"#fff",padding:"0.55rem 1rem",borderRadius:"2rem",fontSize:"0.78rem",fontWeight:700,zIndex:60,boxShadow:"0 8px 24px rgba(0,0,0,0.25)",animation:"toastIn 0.2s ease-out",maxWidth:"90vw",textAlign:"center"},
 };
 
 const CSS=`
   @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;800;900&display=swap');
-  *{box-sizing:border-box;} body{margin:0;}
+  *{box-sizing:border-box;} body{margin:0;padding-bottom:calc(78px + env(safe-area-inset-bottom));}
   @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+  @keyframes toastIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
   .print-only{display:none!important;}
   details summary::-webkit-details-marker{display:none;}
   .footer-contact a:hover{text-decoration:underline;}
+  .preset-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.5rem;}
+  @media (min-width:560px){ .preset-grid{grid-template-columns:repeat(3,minmax(0,1fr));} }
   @media (max-width:480px){
     .footer-contact{flex-direction:column;gap:0.4rem;}
     .footer-dot{display:none;}
@@ -1097,7 +1264,8 @@ const printCSS=`
   @media print{
     .no-print{display:none!important;}
     .print-only{display:inline!important;}
-    body{background:white;}
+    body{background:white;padding-bottom:0!important;}
     [style*="position: sticky"]{position:static!important;}
+    .cta-bar{display:none!important;}
   }
 `;
