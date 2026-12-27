@@ -312,9 +312,9 @@ function StageLayout({ form, compact }) {
 
   return (
     <div style={{ padding: compact ? "0.8rem" : "1.2rem" }}>
-      <div style={{ fontWeight:800, fontSize: compact ? "0.84rem" : "0.95rem", color:"#1a1a2e", marginBottom: compact ? "0.5rem" : "0.8rem" }}>
+      {!compact && <div style={{ fontWeight:800, fontSize:"0.95rem", color:"#1a1a2e", marginBottom:"0.8rem" }}>
         🏗️ 무대 레이아웃 도면 — {form.eventName||form.eventType||"행사"} ({audience.toLocaleString()}명)
-      </div>
+      </div>}
       <svg viewBox="0 0 600 400" style={{ width:"100%", borderRadius:"0.8rem", border:"1px solid #e5e7eb", background:"#f8f9ff" }}>
         {/* 관객석 */}
         <rect x="80" y="230" width="440" height="130" rx="4" fill="#e8f0fe" stroke="#3b82f6" strokeWidth="1.5" strokeDasharray="6,3"/>
@@ -974,7 +974,7 @@ export default function App() {
             {/* 무대 도면 미리보기 + 핵심 장비 구성 */}
             <div style={{padding:"0.8rem 1.2rem 0",display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:"0.8rem",alignItems:"start"}}>
               <div style={{background:"#f8faff",border:"1px solid #e5e9f5",borderRadius:"0.8rem",overflow:"hidden"}}>
-                <div style={{padding:"0.75rem 0.8rem 0",fontWeight:900,fontSize:"0.86rem",color:"#1a1a2e"}}>🏗️ 무대 도면 미리보기</div>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"0.75rem 0.8rem 0",fontWeight:900,fontSize:"0.86rem",color:"#1a1a2e"}}><span>🏗️ 무대 도면 미리보기</span><span style={{fontWeight:600,fontSize:"0.74rem",color:"#64748b"}}>{form.audience?`${Number(form.audience).toLocaleString()}명 기준`:""}</span></div>
                 <StageLayout form={form} compact/>
                 <div style={{padding:"0 0.8rem 0.75rem",textAlign:"right"}}>
                   <button onClick={()=>setResultTab("layout")} style={{background:"#fff",border:"1px solid #e5e7eb",borderRadius:"0.5rem",padding:"0.35rem 0.7rem",fontSize:"0.74rem",fontWeight:700,color:"#e94560",cursor:"pointer",fontFamily:"inherit"}}>전체 도면 보기 →</button>
