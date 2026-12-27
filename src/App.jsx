@@ -342,8 +342,9 @@ function itemPowerKw(e) {
   return byCat[e.category] || 0;
 }
 
-// 산식: 피크 합계 = Σ(품목 최대 소비전력 × 수량)
-//       권장 확보 전력 = 피크 × 동시 사용률 80% × 안전 여유율 130% (0.1kW 단위 올림)
+// 내부 판정용 산식: 피크 합계 = Σ(품목 최대 소비전력 × 수량)
+//   설계 부하 = 피크 × 안전 여유율 1.3 ÷ 역률 0.8 (화면에는 노출하지 않음)
+//   전원 규격: 실내 소규모 → 기존 분전반 / 중형·야외 → 100kW 발전차 / 100kW급 초과·대형 야외 3,000명↑ → 500kW 발전차
 function calcPower(items, form) {
   const list = Array.isArray(items) ? items : [];
   const f = form || {};
@@ -360,39 +361,38 @@ function calcPower(items, form) {
   const r1 = (x) => Math.round(x * 10) / 10;
   const c1 = (x) => Math.ceil(x * 10 - 1e-9) / 10;
   const peakKw = r1(rawPeak);
-  const demandKw = r1(rawPeak * 0.8);
-  const recommendedKw = c1(rawPeak * 0.8 * 1.3);
+  const loadKw = Math.round(rawPeak);
+  const recommendedKw = c1(rawPeak * 1.3 / 0.8);
   Object.keys(catKw).forEach(k => { catKw[k] = r1(catKw[k]); });
-  let phase = "—", phaseNote = "전력 소비 장비 없음";
-  if (rawPeak > 0) {
-    if (recommendedKw >= 15) { phase = "3상 380V"; phaseNote = "3상 분전반 필수 · 용량 사전 확인"; }
-    else if (recommendedKw >= 5) { phase = "단상·삼상 병행"; phaseNote = "3상 380V 분전 권장"; }
-    else { phase = "단상 220V"; phaseNote = "일반 분전반 대응 가능"; }
-  }
   const loc = Array.isArray(f.locationTypes) ? f.locationTypes.join(" ") : "";
   const outdoor = /야외|광장|거리|캠퍼스/.test(loc);
+  const audience = Number(f.audience) || 0;
   const genQty = list.filter(e => e.id === "st15" || e.id === "st16").reduce((s, e) => s + (Number(e.qty) || 0), 0);
   const genKw = list.reduce((s, e) => s + (e.id === "st15" ? 80 * (Number(e.qty) || 0) : e.id === "st16" ? 48 * (Number(e.qty) || 0) : 0), 0);
+  let supplyKey = "none", supplyLabel = "전기 장비 없음";
   let generator;
   if (rawPeak <= 0) {
-    generator = { needed: false, status: "none", label: "전기 장비 없음", detail: "발전차·분전반 증설 검토 대상이 아닙니다." };
-  } else if (genKw > 0) {
-    if (genKw >= recommendedKw) {
-      const spare = Math.round((genKw - recommendedKw) / recommendedKw * 100);
-      generator = { needed: false, status: "ok", label: "발전기 포함 · 용량 충분", detail: `선택된 발전기 공급능력 약 ${genKw}kW — 권장 ${recommendedKw}kW 대비 여유 ${spare}%` };
-    } else {
-      generator = { needed: true, status: "warn", label: "발전기 추가·증설 검토", detail: `선택된 발전기 공급능력 약 ${genKw}kW < 권장 ${recommendedKw}kW — 발전기 추가 또는 부하 분산 필요` };
-    }
-  } else if (outdoor && recommendedKw >= 8) {
-    generator = { needed: true, status: "warn", label: "발전차(발전기) 검토 권장", detail: `야외 행사 · 권장 ${recommendedKw}kW — 현장 전원이 부족하면 발전차(100kVA≈80kW) 1대 검토` };
-  } else if (recommendedKw >= 20) {
-    generator = { needed: true, status: "warn", label: "분전반 증설·발전차 검토", detail: `권장 ${recommendedKw}kW — 실내 분전반 용량 확인 후 부족 시 증설·발전차 검토` };
+    generator = { needed: false, status: "none", label: "전기 장비 없음", detail: "전력 소비 장비가 없어 전원 검토 대상이 아닙니다." };
   } else {
-    generator = { needed: false, status: "ok", label: "기존 분전반 대응 가능", detail: `권장 ${recommendedKw}kW — 현장 분전반 용량·회로 수 확인 후 연결` };
+    if (recommendedKw > 100 || (outdoor && audience >= 3000 && recommendedKw >= 50)) { supplyKey = "gen500"; supplyLabel = "500kW 발전차"; }
+    else if (outdoor || recommendedKw >= 20) { supplyKey = "gen100"; supplyLabel = "100kW 발전차"; }
+    else { supplyKey = "panel"; supplyLabel = "기존 분전반"; }
+    const baseDetail = supplyKey === "panel" ? "실내 소규모 부하 — 현장 기존 분전반 용량·회로 수 확인 후 연결"
+      : supplyKey === "gen500" ? "초대형 행사 — 500kW 발전차 기준"
+      : outdoor ? "야외 행사 — 100kW 발전차 1대 기준" : "중형 행사 — 100kW 발전차 1대 기준";
+    if (genKw > 0) {
+      if (genKw >= recommendedKw) {
+        generator = { needed: false, status: "ok", label: "견적에 발전기 포함", detail: supplyKey === "panel" ? "견적에 발전기 포함 · 용량 충분" : `견적에 발전기 포함 (필요 시 ${supplyLabel} 검토)` };
+      } else {
+        generator = { needed: true, status: "warn", label: "발전기 용량 부족", detail: `견적에 발전기 포함 · 용량 부족 (${supplyLabel} 검토)` };
+      }
+    } else {
+      generator = { needed: supplyKey !== "panel", status: supplyKey === "panel" ? "ok" : "warn", label: supplyKey === "panel" ? "기존 분전반 대응" : `${supplyLabel} 검토`, detail: baseDetail };
+    }
   }
   return {
-    peakKw, demandKw, recommendedKw,
-    catKw, phase, phaseNote, outdoor,
+    peakKw, loadKw, recommendedKw,
+    catKw, outdoor, supplyKey, supplyLabel,
     generatorIncluded: genQty > 0, generatorKw: genKw,
     generator, disclaimer: POWER_DISCLAIMER,
   };
@@ -993,7 +993,7 @@ export default function App() {
     if (equipment.length) {
       const pw = calcPower(equipment, form);
       const st = calcSetupTimes(equipment, form);
-      L.push(`⚡ 필요 전력(추정): ${pw.recommendedKw}kW${pw.recommendedKw > 0 ? ` (${pw.phase})` : ""} · 발전차: ${pw.generator.label}`);
+      L.push(`⚡ 전원: ${pw.supplyLabel}${pw.loadKw > 0 ? ` (장비 부하 약 ${pw.loadKw} kW)` : ""}${pw.generatorIncluded ? ` · ${pw.generator.detail}` : ""}`);
       L.push(st.empty ? `🚚 설치·철수: 장비 없음 (${st.note})` : `🚚 설치 ${st.installH}시간 / 철수 ${st.teardownH}시간 · 리허설 포함 권장 대관 ${st.totalH}시간 (${st.rentalLabel})`);
     }
     if (quoteNote) L.push(`비고: ${quoteNote}`);
@@ -1107,8 +1107,8 @@ export default function App() {
     });
     L.push("");
     L.push("## 7. 전력·설치 시간 (추정)");
-    L.push(`- 필요 전력(추정): ${pw.recommendedKw}kW (피크 ${pw.peakKw}kW × 동시 사용률 80% × 안전 여유 130%) · ${pw.phase}${pw.recommendedKw > 0 ? ` — ${pw.phaseNote}` : ""}`);
-    L.push(`- 발전차 검토: ${pw.generator.label} — ${pw.generator.detail}`);
+    L.push(`- 전원: ${pw.supplyLabel}${pw.loadKw > 0 ? ` (장비 부하 약 ${pw.loadKw} kW)` : ""}`);
+    L.push(`- 전원 안내: ${pw.generator.detail}`);
     if (st.empty) L.push(`- 설치·철수: 장비 없음 — ${st.note}`);
     else {
       L.push(`- 설치 ${st.installH}시간 / 철수 ${st.teardownH}시간 / 리허설 ${st.rehearsalH}시간 / 본행사 ${st.eventH}시간 → 리허설 포함 권장 대관 ${st.totalH}시간 (${st.rentalLabel})`);
@@ -1195,7 +1195,7 @@ export default function App() {
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:"0.8rem"}}>
           {[
             {icon:"🧮",t:"즉시 예상 견적",d:"151종 장비·인력 단가 DB로 조건 입력 즉시 산출 · LED·인력·운반·설치 포함"},
-            {icon:"⚡",t:"필요 전력·발전차 판단",d:"장비 구성으로 필요 전력(kW)과 단상·삼상 안내, 발전차·분전반 증설 검토 여부를 추정"},
+            {icon:"⚡",t:"필요 전력·발전차 판단",d:"장비 구성으로 기존 분전반·100kW 발전차·500kW 발전차 중 알맞은 전원 규격을 판정"},
             {icon:"🚚",t:"설치·철수·대관 시간",d:"규모·무대·LED·인력 투입에 맞춰 설치·철수 예상 시간과 리허설 포함 권장 대관 시간을 계산"},
             {icon:"⏱️",t:"진행표·큐시트 초안",d:"행사 유형과 진행 시간에 맞춰 셋업→리허설→본행사→철수 시간대별 큐시트를 자동 생성·복사"},
             {icon:"🏗️",t:"SVG 무대 도면",d:"음향·조명·영상·카메라·FOH 포지션을 규모에 맞춰 자동 배치"},
@@ -1421,11 +1421,9 @@ export default function App() {
             <div style={{padding:"0.7rem 0.8rem 0",display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))",gap:"0.55rem"}}>
               <div data-kpi="power" style={{background:"#fffbeb",border:"1px solid #fde68a",borderRadius:"0.8rem",padding:"0.65rem 0.7rem",minWidth:0}}>
                 <div style={{fontSize:"0.7rem",fontWeight:800,color:"#92400e"}}>⚡ 필요 전력 <span style={{fontWeight:600,color:"#b45309"}}>(추정)</span></div>
-                <div style={{fontSize:"1.2rem",fontWeight:900,color:"#1a1a2e",lineHeight:1.2,margin:"0.12rem 0"}}>{power.recommendedKw > 0 ? <>{power.recommendedKw}<span style={{fontSize:"0.74rem",fontWeight:800}}> kW</span></> : "0 kW"}</div>
-                <div style={{fontSize:"0.69rem",color:"#78350f",fontWeight:700,lineHeight:1.45}}>{power.phase !== "—" ? `${power.phase} · ` : ""}{power.phaseNote}</div>
-                <div style={{marginTop:"0.35rem",display:"inline-block",padding:"0.14rem 0.45rem",borderRadius:"2rem",fontSize:"0.65rem",fontWeight:800,background:power.generator.needed?"#fee2e2":"#dcfce7",color:power.generator.needed?"#b91c1c":"#166534"}}>{power.generator.needed?"⚠️ ":"✅ "}{power.generator.label}</div>
-                <div style={{fontSize:"0.63rem",color:"#64748b",lineHeight:1.45,marginTop:"0.3rem"}}>피크 {power.peakKw}kW × 동시 80% × 안전 130%</div>
-                {power.peakKw > 0 && <div style={{fontSize:"0.63rem",color:"#64748b",lineHeight:1.45}}>음향 {power.catKw.sound} · 영상 {power.catKw.video} · 조명 {power.catKw.lighting} · 중계 {power.catKw.relay} · 무대 {power.catKw.stage} kW</div>}
+                <div style={{fontSize:"1.2rem",fontWeight:900,color:"#1a1a2e",lineHeight:1.2,margin:"0.12rem 0",wordBreak:"keep-all"}}>{power.supplyLabel}</div>
+                {power.loadKw > 0 && <div style={{fontSize:"0.72rem",color:"#78350f",fontWeight:800,lineHeight:1.45}}>장비 부하 약 {power.loadKw} kW</div>}
+                {power.generatorIncluded && <div style={{fontSize:"0.65rem",color:power.generator.needed?"#b91c1c":"#166534",fontWeight:800,lineHeight:1.45,marginTop:"0.2rem",wordBreak:"keep-all"}}>{power.generator.needed?"⚠️ ":"✅ "}{power.generator.detail}</div>}
                 <div style={{fontSize:"0.6rem",color:"#9ca3af",lineHeight:1.4,marginTop:"0.25rem"}}>{power.disclaimer}</div>
               </div>
               <div data-kpi="setup" style={{background:"#eff6ff",border:"1px solid #bfdbfe",borderRadius:"0.8rem",padding:"0.65rem 0.7rem",minWidth:0}}>

@@ -63,32 +63,33 @@ const STAFF_ONLY = (ctx) => plain(vm.runInContext("EQUIPMENT_DB.staff", ctx)).ma
 
 // 실측 기준값 (2026-12-27 구현 시점)
 const EXPECT_STATS = {
-  corp:     { peak: 5.9,  recommended: 6.2,  phase: "단상·삼상 병행", gen: "기존 분전반 대응 가능",      genIncluded: false, installH: 3.5, teardownH: 3,   rehearsalH: 1.5, totalH: 16,   start: "10:00", setupStart: "05:00" },
-  school:   { peak: 19.2, recommended: 20,   phase: "3상 380V",      gen: "발전기 포함 · 용량 충분",     genIncluded: true,  installH: 6,   teardownH: 4.5, rehearsalH: 2,   totalH: 20.5, start: "09:00", setupStart: "전일 14:00" },
-  public:   { peak: 5.9,  recommended: 6.2,  phase: "단상·삼상 병행", gen: "기존 분전반 대응 가능",      genIncluded: false, installH: 3.5, teardownH: 3,   rehearsalH: 1.5, totalH: 16,   start: "10:00", setupStart: "05:00" },
-  festival: { peak: 67.5, recommended: 70.3, phase: "3상 380V",      gen: "발전기 포함 · 용량 충분",     genIncluded: true,  installH: 7,   teardownH: 5,   rehearsalH: 3.5, totalH: 23.5, start: "15:00", setupStart: "전일 13:00" },
-  concert:  { peak: 21.3, recommended: 22.2, phase: "3상 380V",      gen: "발전기 포함 · 용량 충분",     genIncluded: true,  installH: 6,   teardownH: 4.5, rehearsalH: 3,   totalH: 21.5, start: "18:00", setupStart: "09:00" },
-  expo:     { peak: 20.4, recommended: 21.3, phase: "3상 380V",      gen: "발전기 포함 · 용량 충분",     genIncluded: true,  installH: 6,   teardownH: 4.5, rehearsalH: 1.5, totalH: 20,   start: "10:00", setupStart: "전일 14:00" },
+  corp:     { peak: 5.9,  load: 6,  recommended: 9.7,   supply: "기존 분전반",   genIncluded: false, genDetail: "실내 소규모 부하 — 현장 기존 분전반 용량·회로 수 확인 후 연결", installH: 3.5, teardownH: 3,   rehearsalH: 1.5, totalH: 16,   start: "10:00", setupStart: "05:00" },
+  school:   { peak: 19.2, load: 19, recommended: 31.2,  supply: "100kW 발전차",  genIncluded: true,  genDetail: "견적에 발전기 포함 (필요 시 100kW 발전차 검토)", installH: 6,   teardownH: 4.5, rehearsalH: 2,   totalH: 20.5, start: "09:00", setupStart: "전일 14:00" },
+  public:   { peak: 5.9,  load: 6,  recommended: 9.7,   supply: "기존 분전반",   genIncluded: false, genDetail: "실내 소규모 부하 — 현장 기존 분전반 용량·회로 수 확인 후 연결", installH: 3.5, teardownH: 3,   rehearsalH: 1.5, totalH: 16,   start: "10:00", setupStart: "05:00" },
+  festival: { peak: 67.5, load: 68, recommended: 109.8, supply: "500kW 발전차", genIncluded: true,  genDetail: "견적에 발전기 포함 · 용량 부족 (500kW 발전차 검토)", installH: 7,   teardownH: 5,   rehearsalH: 3.5, totalH: 23.5, start: "15:00", setupStart: "전일 13:00" },
+  concert:  { peak: 21.3, load: 21, recommended: 34.7,  supply: "100kW 발전차",  genIncluded: true,  genDetail: "견적에 발전기 포함 (필요 시 100kW 발전차 검토)", installH: 6,   teardownH: 4.5, rehearsalH: 3,   totalH: 21.5, start: "18:00", setupStart: "09:00" },
+  expo:     { peak: 20.4, load: 20, recommended: 33.2,  supply: "100kW 발전차",  genIncluded: true,  genDetail: "견적에 발전기 포함 (필요 시 100kW 발전차 검토)", installH: 6,   teardownH: 4.5, rehearsalH: 1.5, totalH: 20,   start: "10:00", setupStart: "전일 14:00" },
 };
 
 // ════════════════════════════════════════════════════════════════════════════
-// 1. ⚡ 필요 전력(kW) — 6개 프리셋 실측값 · 산식 · 단상/삼상 · 발전차 판단
+// 1. ⚡ 필요 전력 — 6개 프리셋 실측값 · 산식 · 발전차 규격(기존 분전반/100kW/500kW) 판정
 // ════════════════════════════════════════════════════════════════════════════
-test("전력: 6개 프리셋 실측값(피크 kW · 권장 kW · 상 · 발전차 판단) 일치", () => {
+test("전력: 6개 프리셋 실측값(피크 · 장비 부하 정수 · 설계 부하 · 전원 규격 · 발전기 안내) 일치", () => {
   for (const p of presetsOf(web.ctx)) {
     const items = itemsFor(web.ctx, p.key);
     const pw = powerOf(web.ctx, items, webFormForPreset(p));
     const exp = EXPECT_STATS[p.key];
     assert.equal(pw.peakKw, exp.peak, `${p.key} peakKw`);
+    assert.equal(pw.loadKw, exp.load, `${p.key} loadKw`);
     assert.equal(pw.recommendedKw, exp.recommended, `${p.key} recommendedKw`);
-    assert.equal(pw.phase, exp.phase, `${p.key} phase`);
-    assert.equal(pw.generator.label, exp.gen, `${p.key} generator label`);
+    assert.equal(pw.supplyLabel, exp.supply, `${p.key} supplyLabel`);
     assert.equal(pw.generatorIncluded, exp.genIncluded, `${p.key} generatorIncluded`);
+    assert.equal(pw.generator.detail, exp.genDetail, `${p.key} generator detail`);
     assert.equal(pw.disclaimer, DISCLAIMER, `${p.key} disclaimer`);
   }
 });
 
-test("전력: 산식 = 피크 합계 × 동시 사용률 80% × 안전 여유율 130% (0.1kW 올림) · 품목별 추정치 합과 일치", () => {
+test("전력: 산식 = 피크 합계 × 안전 여유율 1.3 ÷ 역률 0.8 (0.1kW 올림) · 장비 부하 정수 · 품목별 추정치 합과 일치", () => {
   const itemPowerKw = vm.runInContext("itemPowerKw", web.ctx);
   const isStaff = vm.runInContext("isStaffItem", web.ctx);
   for (const p of presetsOf(web.ctx)) {
@@ -96,9 +97,11 @@ test("전력: 산식 = 피크 합계 × 동시 사용률 80% × 안전 여유율
     const raw = items.reduce((s, e) => s + itemPowerKw(e) * e.qty, 0);
     const pw = powerOf(web.ctx, items, webFormForPreset(p));
     assert.ok(Math.abs(pw.peakKw - raw) < 0.051, `${p.key} peak ≈ raw (${pw.peakKw} vs ${raw})`);
-    assert.equal(pw.demandKw, Math.round(raw * 0.8 * 10) / 10, `${p.key} demandKw`);
-    assert.equal(pw.recommendedKw, Math.ceil(raw * 0.8 * 1.3 * 10 - 1e-9) / 10, `${p.key} recommendedKw 산식`);
-    assert.ok(pw.recommendedKw >= pw.demandKw && pw.recommendedKw >= pw.peakKw, `${p.key} 안전 여유`);
+    assert.equal(pw.loadKw, Math.round(raw), `${p.key} loadKw = 반올림 정수`);
+    assert.equal(pw.recommendedKw, Math.ceil(raw * 1.3 / 0.8 * 10 - 1e-9) / 10, `${p.key} recommendedKw 산식`);
+    assert.ok(pw.recommendedKw >= pw.peakKw, `${p.key} 안전 여유`);
+    assert.equal(pw.demandKw, undefined, `${p.key} 기존 동시사용률 80% 필드 제거`);
+    assert.equal(pw.phase, undefined, `${p.key} 상 표기 제거(전원 규격으로 통일)`);
     // 카테고리 합 = 피크 합
     const catSum = Object.values(pw.catKw).reduce((s, v) => s + v, 0);
     assert.ok(Math.abs(catSum - pw.peakKw) <= 0.11, `${p.key} catKw 합`);
@@ -107,13 +110,14 @@ test("전력: 산식 = 피크 합계 × 동시 사용률 80% × 안전 여유율
   }
 });
 
-test("전력: 빈 견적 · 스태프 단독 37종 → 0kW · 상 '—' · 발전차 검토 대상 없음", () => {
+test("전력: 빈 견적 · 스태프 단독 37종 → 0kW · '전기 장비 없음' · 발전차 검토 대상 없음", () => {
   for (const [name, list] of [["empty", []], ["staffOnly", STAFF_ONLY(web.ctx)]]) {
     const pw = powerOf(web.ctx, list, EMPTY_FORM);
     assert.equal(pw.peakKw, 0, name);
+    assert.equal(pw.loadKw, 0, name);
     assert.equal(pw.recommendedKw, 0, name);
-    assert.equal(pw.demandKw, 0, name);
-    assert.equal(pw.phase, "—", name);
+    assert.equal(pw.supplyKey, "none", name);
+    assert.equal(pw.supplyLabel, "전기 장비 없음", name);
     assert.equal(pw.generator.status, "none", name);
     assert.equal(pw.generator.needed, false, name);
     assert.equal(pw.disclaimer, DISCLAIMER, name);
@@ -125,26 +129,53 @@ test("전력: 미등록 품목은 카테고리 기본값(LED ㎡당 0.4kW · 음
   const spk = { id: "x-spk", name: "합성 스피커", unit: "개", unitPrice: 1, category: "sound", tag: "기타", qty: 10 };
   const pw = powerOf(web.ctx, [led, spk], EMPTY_FORM);
   assert.equal(pw.peakKw, 5); // 4 + 1
-  assert.equal(pw.recommendedKw, 5.2); // 5 × 0.8 × 1.3 = 5.2
+  assert.equal(pw.loadKw, 5);
+  assert.equal(pw.recommendedKw, 8.2); // 5 × 1.3 ÷ 0.8 = 8.125 → 0.1 올림
+  assert.equal(pw.supplyLabel, "기존 분전반");
   const small = powerOf(web.ctx, [spk], EMPTY_FORM);
   assert.equal(small.peakKw, 1);
-  assert.equal(small.recommendedKw, 1.1); // 1.04 → 0.1 올림
+  assert.equal(small.loadKw, 1);
+  assert.equal(small.recommendedKw, 1.7); // 1.625 → 0.1 올림
+  assert.equal(small.supplyLabel, "기존 분전반");
 });
 
-test("전력: 야외 행사에 발전기 없이 8kW 이상이면 발전차 검토 권장 · 실내 20kW 이상은 분전반 증설 검토", () => {
-  const bigLight = { id: "li01", name: "Robe BMFL WashBeam", unit: "대", unitPrice: 1, category: "lighting", tag: "프리미엄무빙", qty: 20 }; // 24kW
+test("전력: 전원 규격 매핑 — 실내 소규모=기존 분전반 / 중형·야외=100kW 발전차 / 100kW급 초과·대형 야외 3,000명↑=500kW 발전차", () => {
+  const bigLight = { id: "li01", name: "Robe BMFL WashBeam", unit: "대", unitPrice: 1, category: "lighting", tag: "프리미엄무빙", qty: 20 }; // 피크 24kW → 설계 39kW
   const out = powerOf(web.ctx, [bigLight], { ...EMPTY_FORM, locationTypes: ["야외 공원·광장"] });
+  assert.equal(out.supplyLabel, "100kW 발전차");
   assert.equal(out.generator.needed, true);
-  assert.equal(out.generator.label, "발전차(발전기) 검토 권장");
+  assert.equal(out.generator.detail, "야외 행사 — 100kW 발전차 1대 기준");
   const ind = powerOf(web.ctx, [bigLight], { ...EMPTY_FORM, locationTypes: ["실내 공연장"] });
-  assert.equal(ind.generator.needed, true);
-  assert.equal(ind.generator.label, "분전반 증설·발전차 검토");
-  // 발전기 용량 부족 케이스: 큰 부하(li01 50대 = 60kW → 권장 62.4kW) + 60kVA(≈48kW) 1대
-  const hugeLight = { ...bigLight, qty: 50 };
-  const under = powerOf(web.ctx, [hugeLight, { id: "st16", name: "발전기 60kVA", unit: "대", unitPrice: 1, category: "stage", tag: "전원·전기", qty: 1 }], EMPTY_FORM);
+  assert.equal(ind.supplyLabel, "100kW 발전차");
+  assert.equal(ind.generator.detail, "중형 행사 — 100kW 발전차 1대 기준");
+  // 같은 소형 부하라도 야외면 100kW 발전차
+  const spk = { id: "x-spk", name: "합성 스피커", unit: "개", unitPrice: 1, category: "sound", tag: "기타", qty: 10 };
+  assert.equal(powerOf(web.ctx, [spk], EMPTY_FORM).supplyLabel, "기존 분전반");
+  assert.equal(powerOf(web.ctx, [spk], { ...EMPTY_FORM, locationTypes: ["야외 공원·광장"] }).supplyLabel, "100kW 발전차");
+  // 100kW급 초과: li01 60대 = 72kW → 설계 117kW
+  const hugeLight = { ...bigLight, qty: 60 };
+  const huge = powerOf(web.ctx, [hugeLight], EMPTY_FORM);
+  assert.equal(huge.supplyLabel, "500kW 발전차");
+  assert.equal(huge.generator.detail, "초대형 행사 — 500kW 발전차 기준");
+  // 대형 야외 3,000명↑ 고부하(설계 50kW↑, 100kW 이하라도) → 500kW 발전차 / 실내면 100kW 발전차
+  const midLight = { ...bigLight, qty: 30 }; // 피크 36kW → 설계 58.5kW
+  assert.equal(powerOf(web.ctx, [midLight], { ...EMPTY_FORM, audience: "3000", locationTypes: ["야외 공원·광장"] }).supplyLabel, "500kW 발전차");
+  assert.equal(powerOf(web.ctx, [midLight], { ...EMPTY_FORM, audience: "3000", locationTypes: ["실내 공연장"] }).supplyLabel, "100kW 발전차");
+});
+
+test("전력: 견적에 발전기 포함 시 — 용량 충분이면 '견적에 발전기 포함 (필요 시 OO 발전차 검토)', 부족하면 '용량 부족'", () => {
+  const bigLight = { id: "li01", name: "Robe BMFL WashBeam", unit: "대", unitPrice: 1, category: "lighting", tag: "프리미엄무빙", qty: 20 }; // 설계 39kW
+  const st15 = { id: "st15", name: "발전기 100kVA", unit: "대", unitPrice: 1, category: "stage", tag: "전원·전기", qty: 1 }; // 80kW
+  const st16 = { id: "st16", name: "발전기 60kVA", unit: "대", unitPrice: 1, category: "stage", tag: "전원·전기", qty: 1 }; // 48kW
+  const ok = powerOf(web.ctx, [bigLight, st15], { ...EMPTY_FORM, locationTypes: ["야외 공원·광장"] });
+  assert.equal(ok.generatorIncluded, true);
+  assert.equal(ok.generator.needed, false);
+  assert.equal(ok.generator.detail, "견적에 발전기 포함 (필요 시 100kW 발전차 검토)");
+  // 60kVA(48kW) + 설계 117kW(li01 60대) → 부족 → 500kW 발전차 검토
+  const under = powerOf(web.ctx, [{ ...bigLight, qty: 60 }, st16], EMPTY_FORM);
   assert.equal(under.generatorIncluded, true);
   assert.equal(under.generator.needed, true);
-  assert.equal(under.generator.label, "발전기 추가·증설 검토");
+  assert.equal(under.generator.detail, "견적에 발전기 포함 · 용량 부족 (500kW 발전차 검토)");
 });
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -270,29 +301,30 @@ function webTexts(form, equipment, note = "") {
   return plain(vm.runInContext(script, web.ctx));
 }
 
-test("웹 견적 요약문: 6개 프리셋에 ⚡ 필요 전력·🚚 설치/철수 한 줄이 calcPower·calcSetupTimes 값과 일치", () => {
+test("웹 견적 요약문: 6개 프리셋에 ⚡ 전원(발전차 규격)·🚚 설치/철수 한 줄이 calcPower·calcSetupTimes 값과 일치", () => {
   for (const p of presetsOf(web.ctx)) {
     const items = itemsFor(web.ctx, p.key);
     const form = webFormForPreset(p);
     const pw = powerOf(web.ctx, items, form);
     const st = setupOf(web.ctx, items, form);
     const { summary } = webTexts(form, items, "VAT 별도");
-    const pLine = summary.split("\n").find((l) => l.startsWith("⚡ 필요 전력(추정):"));
+    const pLine = summary.split("\n").find((l) => l.startsWith("⚡ 전원:"));
     const sLine = summary.split("\n").find((l) => l.startsWith("🚚 설치 "));
-    assert.ok(pLine, `${p.key} 전력 줄`);
+    assert.ok(pLine, `${p.key} 전원 줄`);
     assert.ok(sLine, `${p.key} 설치 줄`);
-    assert.ok(pLine.includes(`${pw.recommendedKw}kW`) && pLine.includes(pw.phase) && pLine.includes(pw.generator.label), `${p.key} 전력 내용: ${pLine}`);
+    const expectPower = `⚡ 전원: ${pw.supplyLabel} (장비 부하 약 ${pw.loadKw} kW)${pw.generatorIncluded ? ` · ${pw.generator.detail}` : ""}`;
+    assert.equal(pLine, expectPower, `${p.key} 전원 내용`);
     assert.ok(sLine.includes(`설치 ${st.installH}시간`) && sLine.includes(`철수 ${st.teardownH}시간`) && sLine.includes(`권장 대관 ${st.totalH}시간`) && sLine.includes(st.rentalLabel), `${p.key} 설치 내용: ${sLine}`);
   }
 });
 
-test("웹 견적 요약문: 스태프 단독은 0kW·장비 없음 안내 / 빈 견적은 전력·설치 줄 없음", () => {
+test("웹 견적 요약문: 스태프 단독은 '전기 장비 없음' 안내 / 빈 견적은 전원·설치 줄 없음", () => {
   const staff = STAFF_ONLY(web.ctx);
   const { summary } = webTexts(webFormForPreset(presetsOf(web.ctx)[0]), staff, "");
-  assert.ok(summary.includes("⚡ 필요 전력(추정): 0kW · 발전차: 전기 장비 없음"));
+  assert.ok(summary.includes("⚡ 전원: 전기 장비 없음"));
   assert.ok(summary.includes("🚚 설치·철수: 장비 없음"));
   const empty = webTexts(webFormForPreset(presetsOf(web.ctx)[0]), [], "");
-  assert.ok(!empty.summary.includes("⚡ 필요 전력(추정):"));
+  assert.ok(!empty.summary.includes("⚡ 전원:"));
   assert.ok(!empty.summary.includes("🚚 설치"));
 });
 
@@ -305,19 +337,25 @@ test("웹 기획 요약문: 7. 전력·설치 시간 / 8. 진행표·큐시트 �
     const { plan } = webTexts(form, items, "");
     assert.ok(plan.includes("## 7. 전력·설치 시간 (추정)"), `${p.key} 섹션 7`);
     assert.ok(plan.includes("## 8. 진행표·큐시트 초안"), `${p.key} 섹션 8`);
-    assert.ok(plan.includes(`필요 전력(추정): ${pw.recommendedKw}kW`), `${p.key} 전력`);
+    assert.ok(plan.includes(`- 전원: ${pw.supplyLabel} (장비 부하 약 ${pw.loadKw} kW)`), `${p.key} 전원`);
+    assert.ok(plan.includes(`- 전원 안내: ${pw.generator.detail}`), `${p.key} 전원 안내`);
+    assert.ok(!plan.includes("동시 사용률") && !plan.includes("역률") && !plan.includes("암페어"), `${p.key} 계산 설명 비노출`);
     assert.ok(plan.includes(`설치 ${st.installH}시간 / 철수 ${st.teardownH}시간`), `${p.key} 설치`);
     assert.ok(plan.includes(DISCLAIMER), `${p.key} 안내 문구`);
     for (const t of ["셋업", "리허설", "오프닝", "본행사", "마무리", "철수"]) assert.ok(plan.includes(`- ${t} `), `${p.key} 큐시트 ${t}`);
   }
 });
 
-test("웹 UI: 견적 결과 상단 2칸 지표 카드(전력·설치/철수)·안내 문구 · 기획 요약 탭 큐시트 카드·복사 버튼", () => {
-  assert.ok(web.src.includes('data-kpi="power"'), "전력 지표 카드");
+test("웹 UI: 견적 결과 상단 2칸 지표 카드(전원 규격·설치/철수)·안내 문구 · 기획 요약 탭 큐시트 카드·복사 버튼", () => {
+  assert.ok(web.src.includes('data-kpi="power"'), "전원 지표 카드");
   assert.ok(web.src.includes('data-kpi="setup"'), "설치/철수 지표 카드");
   assert.ok(web.src.includes("gridTemplateColumns:\"repeat(auto-fit,minmax(155px,1fr))\""), "2칸(auto-fit) 지표 그리드");
+  assert.ok(web.src.includes("{power.supplyLabel}"), "KPI 큰 글씨 = 발전차 규격/기존 분전반");
+  assert.ok(web.src.includes("장비 부하 약 {power.loadKw} kW"), "보조 줄 = 장비 부하 정수 kW");
   assert.ok(web.src.includes("{power.disclaimer}"), "화면에 추정치 안내 문구 표시");
   assert.ok(web.src.includes(`const POWER_DISCLAIMER = "${DISCLAIMER}"`), "안내 문구 상수");
+  assert.ok(!web.src.includes("동시 80%") && !web.src.includes("안전 130%") && !web.src.includes("암페어") && !web.src.includes("3상 약"), "계산·암페어 설명 비노출");
+  assert.ok(!web.src.includes("power.recommendedKw") && !web.src.includes("power.phase"), "설계 부하·상 표기를 화면에 사용하지 않음");
   assert.ok(web.src.includes("⏱️ 진행표·큐시트 초안"), "큐시트 카드 제목");
   assert.ok(web.src.includes("📋 큐시트 복사") && web.src.includes("const copyCue = async () => {"), "큐시트 복사 버튼·핸들러");
   assert.ok(web.src.includes("CUE_BLOCK_BG[b.kind]"), "큐시트 블록 색");
@@ -365,18 +403,19 @@ test("미니앱: 전력·설치시간·큐시트 계산이 6개 프리셋 + 스�
   }
 });
 
-test("미니앱 견적 요약문(buildSummaryText): 6개 프리셋에 전력·설치 줄 반영 · 스태프 단독 0kW", { skip: !mini }, () => {
+test("미니앱 견적 요약문(buildSummaryText): 6개 프리셋에 전원(발전차 규격)·설치 줄 반영 · 스태프 단독 '전기 장비 없음'", { skip: !mini }, () => {
   for (const p of presetsOf(mini.ctx)) {
     const items = itemsFor(mini.ctx, p.key);
     const form = miniFormForPreset(p);
     const pw = powerOf(mini.ctx, items, form);
     const st = setupOf(mini.ctx, items, form);
     const text = miniSummary(form, items, "VAT 별도");
-    assert.ok(text.includes(`⚡ 필요 전력(추정): ${pw.recommendedKw}kW (${pw.phase}) · 발전차: ${pw.generator.label}`), `${p.key} 전력 줄`);
+    const expectPower = `⚡ 전원: ${pw.supplyLabel} (장비 부하 약 ${pw.loadKw} kW)${pw.generatorIncluded ? ` · ${pw.generator.detail}` : ""}`;
+    assert.ok(text.includes(expectPower), `${p.key} 전원 줄: ${expectPower}`);
     assert.ok(text.includes(`🚚 설치 ${st.installH}시간 / 철수 ${st.teardownH}시간 · 리허설 포함 권장 대관 ${st.totalH}시간 (${st.rentalLabel})`), `${p.key} 설치 줄`);
   }
   const staffText = miniSummary(miniFormForPreset(presetsOf(mini.ctx)[0]), STAFF_ONLY(mini.ctx), "");
-  assert.ok(staffText.includes("⚡ 필요 전력(추정): 0kW · 발전차: 전기 장비 없음"));
+  assert.ok(staffText.includes("⚡ 전원: 전기 장비 없음"));
   assert.ok(staffText.includes("🚚 설치·철수: 장비 없음"));
 });
 
@@ -402,11 +441,15 @@ test("미니앱 기획 요약 탭(renderPlanTab): 6개 프리셋에 큐시트 �
   assert.ok(!staffHtml.includes('id="btn-copy-cue"'));
 });
 
-test("미니앱 UI: 2칸 지표 카드(전력·설치/철수)·추정치 안내 문구 · renderKpiCards · 큐시트 복사 핸들러", { skip: !mini }, () => {
+test("미니앱 UI: 2칸 지표 카드(전원 규격·설치/철수)·추정치 안내 문구 · renderKpiCards · 큐시트 복사 핸들러", { skip: !mini }, () => {
   assert.ok(mini.src.includes('data-kpi="power"') && mini.src.includes('data-kpi="setup"'));
   assert.ok(mini.src.includes("function renderKpiCards() {"));
   assert.ok(mini.src.includes("${renderKpiCards()}"));
+  assert.ok(mini.src.includes("${esc(pw.supplyLabel)}"), "KPI 큰 글씨 = 발전차 규격/기존 분전반");
+  assert.ok(mini.src.includes("장비 부하 약 ${pw.loadKw} kW"), "보조 줄 = 장비 부하 정수 kW");
   assert.ok(mini.src.includes("${esc(pw.disclaimer)}") && mini.src.includes(`const POWER_DISCLAIMER = "${DISCLAIMER}"`));
+  assert.ok(!mini.src.includes("동시 80%") && !mini.src.includes("안전 130%") && !mini.src.includes("암페어") && !mini.src.includes("3상 약"), "계산·암페어 설명 비노출");
+  assert.ok(!mini.src.includes("pw.recommendedKw") && !mini.src.includes("pw.phase"), "설계 부하·상 표기를 화면에 사용하지 않음");
   assert.ok(mini.src.includes('const cueBtn = document.getElementById("btn-copy-cue");'));
   assert.ok(mini.src.includes('id="cue-text-box"') && mini.src.includes('user-select:text'), "복사 실패 시 길게 눌러 복사할 수 있는 선택 가능 텍스트 상자");
   assert.ok(!mini.src.includes("navigator.clipboard"), "미니앱 화면에서 동작하지 않는 navigator.clipboard 미사용(clipboard_blocked 방지)");
