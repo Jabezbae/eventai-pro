@@ -7,7 +7,7 @@ const EQUIPMENT_DB = {
   sound: [
     { id:"so01", name:"라인어레이 메인 스피커 (L+R 1박스)", unit:"박스", unitPrice:300000, category:"sound", desc:"J8/V-DOSC급 대형 어레이", tag:"메인스피커" },
     { id:"so02", name:"라인어레이 서브우퍼 (더블 18인치)", unit:"박스", unitPrice:200000, category:"sound", desc:"저음역 대형 강화", tag:"메인스피커" },
-    { id:"so03", name:"포인트소스 메인 스피커 (L+R)", unit:"세트", unitPrice:250000, category:"sound", desc:"JBL SRX815/825급", tag:"메인스피커" },
+    { id:"so03", name:"포인트소스 메인 스피커 (L+R)", unit:"세트", unitPrice:350000, category:"sound", desc:"JBL SRX815/825급 · 시장 2.4~3kW 세트 하한 350,000원 기준", tag:"메인스피커" },
     { id:"so04", name:"포인트소스 서브우퍼 (18인치)", unit:"개", unitPrice:120000, category:"sound", desc:"중형 행사 저음 보강", tag:"메인스피커" },
     { id:"so05", name:"포터블 PA 시스템 (올인원)", unit:"세트", unitPrice:150000, category:"sound", desc:"소규모 행사 자체앰프 내장", tag:"메인스피커" },
     { id:"so06", name:"딜레이 스피커 (필아웃)", unit:"개", unitPrice:80000, category:"sound", desc:"원거리 관객 커버리지 보완", tag:"메인스피커" },
@@ -22,10 +22,10 @@ const EQUIPMENT_DB = {
     { id:"so15", name:"그래픽 이퀄라이저 (31밴드 스테레오)", unit:"대", unitPrice:80000, category:"sound", desc:"주파수 튜닝 보정", tag:"콘솔" },
     { id:"so16", name:"파워 앰프 랙 (4채널)", unit:"랙", unitPrice:200000, category:"sound", desc:"멀티채널 스테이지 앰프", tag:"콘솔" },
     { id:"so17", name:"컴프레서·게이트 랙 (8ch)", unit:"대", unitPrice:100000, category:"sound", desc:"다이나믹 처리 랙", tag:"콘솔" },
-    { id:"so18", name:"무선 핸드마이크 시스템 (UHF)", unit:"채널", unitPrice:80000, category:"sound", desc:"UHF 1채널 송수신", tag:"마이크" },
+    { id:"so18", name:"무선 핸드마이크 시스템 (UHF)", unit:"채널", unitPrice:50000, category:"sound", desc:"UHF 1채널 송수신 · Sennheiser EW·Shure SLX급 50,000원/일 기준", tag:"마이크" },
     { id:"so19", name:"무선 핀마이크 (라발리에) 시스템", unit:"채널", unitPrice:100000, category:"sound", desc:"행사 진행·강연자용", tag:"마이크" },
     { id:"so20", name:"무선 악기 시스템 (기타·베이스)", unit:"채널", unitPrice:80000, category:"sound", desc:"무선 악기 신호 전송", tag:"마이크" },
-    { id:"so21", name:"유선 다이나믹 마이크 (SM58급)", unit:"개", unitPrice:20000, category:"sound", desc:"보컬·일반 유선 마이크", tag:"마이크" },
+    { id:"so21", name:"유선 다이나믹 마이크 (SM58급)", unit:"개", unitPrice:10000, category:"sound", desc:"보컬·일반 유선 마이크 · SM58 단품 10,000원/일 기준", tag:"마이크" },
     { id:"so22", name:"유선 컨덴서 마이크", unit:"개", unitPrice:40000, category:"sound", desc:"악기·합창·고음질 수음", tag:"마이크" },
     { id:"so23", name:"드럼 마이크 세트 (풀셋)", unit:"세트", unitPrice:150000, category:"sound", desc:"킥·스네어·탐·오버헤드 포함", tag:"마이크" },
     { id:"so24", name:"DI 박스 (액티브)", unit:"개", unitPrice:15000, category:"sound", desc:"언밸런스→밸런스 변환", tag:"마이크" },
@@ -38,10 +38,10 @@ const EQUIPMENT_DB = {
   ],
   video: [
     // ★ LED 전광판: unit="㎡", 가로×세로로 ㎡ 계산
-    { id:"vi01", name:"LED 전광판 P2.5 (실내·고화질)", unit:"㎡", unitPrice:250000, category:"video", desc:"실내 컨벤션·무대 배경용 (P2.5)", tag:"LED전광판", isLED:true },
-    { id:"vi02", name:"LED 전광판 P3 (야외·대형)", unit:"㎡", unitPrice:200000, category:"video", desc:"야외 메인 스크린 (P3)", tag:"LED전광판", isLED:true },
-    { id:"vi03", name:"LED 전광판 P4 (야외·중형)", unit:"㎡", unitPrice:160000, category:"video", desc:"야외 중형 행사 (P4)", tag:"LED전광판", isLED:true },
-    { id:"vi04", name:"LED 전광판 P5 (야외·원거리)", unit:"㎡", unitPrice:130000, category:"video", desc:"원거리 대형 야외 (P5)", tag:"LED전광판", isLED:true },
+    { id:"vi01", name:"LED 전광판 P2.5 (실내·고화질)", unit:"㎡", unitPrice:60000, category:"video", desc:"장비 단독가 기준 · P2.6 실내 60,000원/㎡·일 (설치·콘솔·운송 별도)", tag:"LED전광판", isLED:true },
+    { id:"vi02", name:"LED 전광판 P3 (야외·대형)", unit:"㎡", unitPrice:50000, category:"video", desc:"장비 단독가 기준 · P3.9 실내·옥외 50,000원/㎡·일 (설치·콘솔·운송 별도)", tag:"LED전광판", isLED:true },
+    { id:"vi03", name:"LED 전광판 P4 (야외·중형)", unit:"㎡", unitPrice:48000, category:"video", desc:"장비 단독가 기준 · P4.8 옥외 48,000원/㎡·일 (설치·콘솔·운송 별도)", tag:"LED전광판", isLED:true },
+    { id:"vi04", name:"LED 전광판 P5 (야외·원거리)", unit:"㎡", unitPrice:32000, category:"video", desc:"장비 단독가 기준 · P6.0 옥외 32,000원/㎡·일 (설치·콘솔·운송 별도)", tag:"LED전광판", isLED:true },
     { id:"vi05", name:"프로젝터 20,000루멘 (대형)", unit:"대", unitPrice:500000, category:"video", desc:"대형 실내 투영", tag:"프로젝터" },
     { id:"vi06", name:"프로젝터 10,000루멘 (중형)", unit:"대", unitPrice:300000, category:"video", desc:"중형 실내 행사용", tag:"프로젝터" },
     { id:"vi07", name:"프로젝터 5,000루멘 (소형)", unit:"대", unitPrice:150000, category:"video", desc:"소규모 회의·세미나", tag:"프로젝터" },
@@ -78,7 +78,7 @@ const EQUIPMENT_DB = {
     { id:"re14", name:"실시간 자막 CG 시스템", unit:"세트", unitPrice:300000, category:"relay", desc:"자막 삽입·그래픽 송출", tag:"자막·기타" },
     { id:"re15", name:"텔레프롬프터 (무대용)", unit:"대", unitPrice:100000, category:"relay", desc:"진행자·연사 큐시트 표시", tag:"자막·기타" },
     { id:"re16", name:"인터컴 (카메라맨 전용)", unit:"채널", unitPrice:50000, category:"relay", desc:"PD↔카메라맨 통신", tag:"자막·기타" },
-    { id:"re17", name:"PD (연출·중계 감독)", unit:"명/일", unitPrice:600000, category:"relay", desc:"중계 총괄 연출", tag:"인력" },
+    { id:"re17", name:"PD (연출·중계 감독)", unit:"명/일", unitPrice:500000, category:"relay", desc:"중계 총괄 연출 · 방송기술 감독 상한 530,000원 이내 기준", tag:"인력" },
     { id:"re18", name:"카메라맨", unit:"명/일", unitPrice:350000, category:"relay", desc:"촬영 전문 기사", tag:"인력" },
     { id:"re19", name:"VJ (영상 편집·CG)", unit:"명/일", unitPrice:300000, category:"relay", desc:"실시간 자막·그래픽·편집", tag:"인력" },
     { id:"re20", name:"스트리밍 기사", unit:"명/일", unitPrice:250000, category:"relay", desc:"온라인 라이브 송출 운용", tag:"인력" },
@@ -90,7 +90,7 @@ const EQUIPMENT_DB = {
     { id:"li04", name:"LED 무빙헤드 빔 (230W)", unit:"대", unitPrice:100000, category:"lighting", desc:"샤프 빔 이펙트 조명", tag:"LED무빙헤드" },
     { id:"li05", name:"LED 무빙헤드 워시 (300W)", unit:"대", unitPrice:90000, category:"lighting", desc:"컬러믹싱 소프트 워시", tag:"LED무빙헤드" },
     { id:"li06", name:"LED 무빙헤드 스팟 (350W)", unit:"대", unitPrice:110000, category:"lighting", desc:"고보·프리즘·조리개 스팟", tag:"LED무빙헤드" },
-    { id:"li07", name:"LED PAR 캔 (RGBW 54구)", unit:"개", unitPrice:20000, category:"lighting", desc:"스테이지 플러드 기본 조명", tag:"고정조명" },
+    { id:"li07", name:"LED PAR 캔 (RGBW 54구)", unit:"개", unitPrice:75000, category:"lighting", desc:"스테이지 플러드 기본 조명 · 시장 75,000원/대 기준", tag:"고정조명" },
     { id:"li08", name:"프로파일 스팟 (ETC Source4급)", unit:"대", unitPrice:60000, category:"lighting", desc:"인물·핀스팟·고선명 조명", tag:"고정조명" },
     { id:"li09", name:"LED 핀스팟 (무빙)", unit:"대", unitPrice:50000, category:"lighting", desc:"테이블·포인트 조명", tag:"고정조명" },
     { id:"li10", name:"LED 바 (1m 픽셀 바)", unit:"개", unitPrice:40000, category:"lighting", desc:"무대 엣지·배경 무드 조명", tag:"고정조명" },
@@ -116,7 +116,7 @@ const EQUIPMENT_DB = {
     { id:"li30", name:"리거 (고소 전문)", unit:"명/일", unitPrice:350000, category:"lighting", desc:"트러스·호이스트 고소 작업", tag:"인력" },
   ],
   stage: [
-    { id:"st01", name:"이동식 야외 무대 (12×8m)", unit:"세트", unitPrice:3000000, category:"stage", desc:"대형 트레일러 야외 무대 완전체", tag:"무대구조" },
+    { id:"st01", name:"이동식 야외 무대 (12×8m)", unit:"세트", unitPrice:4050000, category:"stage", desc:"대형 트레일러 야외 무대 완전체 · 96㎡ 판 환산 4,050,000원 기준", tag:"무대구조" },
     { id:"st02", name:"이동식 야외 무대 (8×6m)", unit:"세트", unitPrice:1800000, category:"stage", desc:"중형 이동식 야외 무대", tag:"무대구조" },
     { id:"st03", name:"조립식 무대 플랫폼 (1×1m 유닛)", unit:"장", unitPrice:20000, category:"stage", desc:"높이 조절 모듈형 무대", tag:"무대구조" },
     { id:"st04", name:"런웨이 무대 (폭 1m, 직선)", unit:"m", unitPrice:50000, category:"stage", desc:"T자·런웨이 무대 연장", tag:"무대구조" },
@@ -142,8 +142,8 @@ const EQUIPMENT_DB = {
     { id:"st24", name:"이동식 화장실 (간이)", unit:"칸", unitPrice:150000, category:"stage", desc:"야외 행사 임시 화장실", tag:"시설·안전" },
     { id:"st25", name:"소화기 (ABC 3.3kg)", unit:"개", unitPrice:20000, category:"stage", desc:"행사장 비치 필수 소화기", tag:"시설·안전" },
     { id:"st26", name:"무전기 (워키토키)", unit:"대", unitPrice:15000, category:"stage", desc:"현장 스태프 통신", tag:"시설·안전" },
-    { id:"st27", name:"무대 감독 (SM)", unit:"명/일", unitPrice:500000, category:"stage", desc:"무대 전체 운영 총괄", tag:"인력" },
-    { id:"st28", name:"무대 설치 기사", unit:"명/일", unitPrice:250000, category:"stage", desc:"무대·구조물 설치·철거", tag:"인력" },
+    { id:"st27", name:"무대 감독 (SM)", unit:"명/일", unitPrice:312655, category:"stage", desc:"무대 전체 운영 총괄 · 무대예술전문인 1급 노임 312,655원/일 기준", tag:"인력" },
+    { id:"st28", name:"무대 설치 기사", unit:"명/일", unitPrice:200000, category:"stage", desc:"무대·구조물 설치·철거 · 설치 스태프 200,000원/8시간 기준", tag:"인력" },
     { id:"st29", name:"전기 기사 (산업전기 자격)", unit:"명/일", unitPrice:350000, category:"stage", desc:"발전기·배전 전담 전기 기사", tag:"인력" },
     { id:"st30", name:"특수효과 기사", unit:"명/일", unitPrice:400000, category:"stage", desc:"무대 연출 특수효과 담당", tag:"인력" },
   ],
@@ -152,10 +152,10 @@ const EQUIPMENT_DB = {
     { id:"sf02", name:"행사 기획 PM", unit:"명/일", unitPrice:500000, category:"staff", desc:"세부 일정·업체 조율·문서 관리", tag:"기획·연출" },
     { id:"sf03", name:"행사 진행 큐시트 요원", unit:"명/일", unitPrice:200000, category:"staff", desc:"큐시트 기반 부서 간 신호 조율", tag:"기획·연출" },
     { id:"sf04", name:"VIP 의전 담당", unit:"명/일", unitPrice:300000, category:"staff", desc:"귀빈 영접·에스코트·의전 매뉴얼", tag:"기획·연출" },
-    { id:"sf05", name:"MC·사회자 (전문 방송인)", unit:"명/회", unitPrice:1500000, category:"staff", desc:"전문 방송 MC 섭외", tag:"MC·사회자" },
+    { id:"sf05", name:"MC·사회자 (전문 방송인)", unit:"명/회", unitPrice:5000000, category:"staff", desc:"아나운서·방송인 출신 MC · 시장 하한 5,000,000원~ 기준", tag:"MC·사회자" },
     { id:"sf06", name:"MC·사회자 (준전문 프리랜서)", unit:"명/회", unitPrice:500000, category:"staff", desc:"프리랜서 행사 사회자", tag:"MC·사회자" },
     { id:"sf07", name:"행사 진행 요원 (스태프)", unit:"명/일", unitPrice:150000, category:"staff", desc:"현장 안내·등록·일반 진행", tag:"진행요원" },
-    { id:"sf08", name:"안내 도우미 (컨벤션걸)", unit:"명/일", unitPrice:180000, category:"staff", desc:"등록·안내·귀빈 의전 도우미", tag:"진행요원" },
+    { id:"sf08", name:"안내 도우미 (컨벤션걸)", unit:"명/일", unitPrice:150000, category:"staff", desc:"등록·안내·귀빈 의전 도우미 · 시장 120,000~165,000원 범위 기준", tag:"진행요원" },
     { id:"sf09", name:"통역사 (영어·일어·중어)", unit:"명/일", unitPrice:500000, category:"staff", desc:"외국어 동시·순차 통역", tag:"진행요원" },
     { id:"sf10", name:"수어 통역사", unit:"명/일", unitPrice:400000, category:"staff", desc:"청각장애인 수어 통역", tag:"진행요원" },
     { id:"sf11", name:"보안 요원 (일반)", unit:"명/일", unitPrice:200000, category:"staff", desc:"현장 질서·안전 유지", tag:"보안·안전" },
@@ -163,7 +163,7 @@ const EQUIPMENT_DB = {
     { id:"sf13", name:"교통·주차 통제 요원", unit:"명/일", unitPrice:180000, category:"staff", desc:"주차장 유도·교통 통제", tag:"보안·안전" },
     { id:"sf14", name:"응급의료 요원 (EMT)", unit:"명/일", unitPrice:350000, category:"staff", desc:"현장 응급처치 전담 EMT", tag:"보안·안전" },
     { id:"sf15", name:"소방 안전 요원", unit:"명/일", unitPrice:300000, category:"staff", desc:"소방법 준수·화재 예방", tag:"보안·안전" },
-    { id:"sf16", name:"공식 사진 기사", unit:"명/일", unitPrice:350000, category:"staff", desc:"행사 공식 사진 기록", tag:"기록" },
+    { id:"sf16", name:"공식 사진 기사", unit:"명/일", unitPrice:550000, category:"staff", desc:"행사 공식 사진 기록 · 8시간 종일 시장 단가 550,000원 기준", tag:"기록" },
     { id:"sf17", name:"영상 촬영 기사 (행사 기록)", unit:"명/일", unitPrice:350000, category:"staff", desc:"행사 영상 기록·편집", tag:"기록" },
     { id:"sf18", name:"케이터링 서비스 (1인 기준)", unit:"명/식", unitPrice:30000, category:"staff", desc:"스태프·VIP 식사 제공", tag:"부대서비스" },
     { id:"sf19", name:"청소·환경 정리 요원", unit:"명/일", unitPrice:150000, category:"staff", desc:"행사 전·중·후 청소 정리", tag:"부대서비스" },
@@ -251,13 +251,12 @@ function autoRecommend(audience, locationTypes) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
-//  펄스(Pulse) 연락처 · 원탭 행사 유형 프리셋 (미니앱과 동일 데이터)
+//  EventAI Pro 브랜드 · 단가 기준일 · 원탭 행사 유형 프리셋 (미니앱과 동일 데이터)
 // ══════════════════════════════════════════════════════════════════════════════
-const PHONE = "01052487014";
-const PHONE_DISPLAY = "010-5248-7014";
-const EMAIL = "jabezbae@naver.com";
-const BRAND_LINE = "펄스(Pulse) · 전국 행사 시스템 전문";
+const BRAND_LINE = "EventAI Pro · 행사 표준 견적 계산기";
 const RENTAL_LINE = "무대 · 레이어 · 사각/미니트러스 · 조명 · LED · 중계 · 음향 통합 렌탈";
+const PRICE_BASE_DATE = "2026-12-27";
+const PRICE_VALID_LINE = `단가 기준일: ${PRICE_BASE_DATE} · 시세 변동에 따라 유효기간 14일`;
 
 function todayStr() {
   const d = new Date();
@@ -270,13 +269,21 @@ function isStaffItem(e) {
   return e.category === "staff" || e.tag === "인력";
 }
 
+// 설치 인력 품목 — 견적에 이미 포함돼 있으면 설치·철거 작업비 12%를 중복 가산하지 않는다
+const SETUP_CREW_IDS = ["st28", "li29", "li30", "so30", "vi22"];
+function hasSetupCrew(items) {
+  return items.some(e => SETUP_CREW_IDS.includes(e.id) && (Number(e.qty) || 0) > 0);
+}
+
 function calcCosts(items) {
   const equip = items.filter(e => !isStaffItem(e)).reduce((s, e) => s + e.unitPrice * e.qty, 0);
   const staff = items.filter(e => isStaffItem(e)).reduce((s, e) => s + e.unitPrice * e.qty, 0);
   const transport = Math.round(equip * 0.08);
-  const install = Math.round(equip * 0.12);
+  // 설치 12%는 설치 인력(무대 설치 기사·리거·보조 스태프)이 견적에 없을 때만 가산
+  const installWaived = hasSetupCrew(items) && equip > 0;
+  const install = installWaived ? 0 : Math.round(equip * 0.12);
   const grandTotal = equip + staff + transport + install;
-  return { equip, staff, transport, install, grandTotal, vat: Math.round(grandTotal * 0.1) };
+  return { equip, staff, transport, install, installWaived, grandTotal, vat: Math.round(grandTotal * 0.1) };
 }
 
 const PRESETS = [
@@ -988,27 +995,23 @@ export default function App() {
     L.push(`인력·스태프 비용: ${costs.staff.toLocaleString()}원`);
     L.push(`운반·물류비 (8%): ${transport.toLocaleString()}원`);
     L.push(`설치·철거 작업비 (12%): ${install.toLocaleString()}원`);
+    if (costs.installWaived) L.push("※ 설치 인력(무대 설치 기사·리거·보조 스태프) 포함으로 설치·철거 작업비 12%는 중복 계상하지 않았습니다.");
     L.push(`합계 (VAT 별도): ${grandTotal.toLocaleString()}원`);
     L.push(`VAT 포함 (10%): ${Math.round(grandTotal * 1.1).toLocaleString()}원`);
     if (equipment.length) {
       const pw = calcPower(equipment, form);
       const st = calcSetupTimes(equipment, form);
       L.push(`⚡ 전원: ${pw.supplyLabel}${pw.loadKw > 0 ? ` (장비 부하 약 ${pw.loadKw} kW)` : ""}${pw.generatorIncluded ? ` · ${pw.generator.detail}` : ""}`);
+      if (pw.supplyKey === "gen500") L.push("⚡ 발전차 500kW: 별도 견적 (견적 합계 미포함 · 공개 단가 없어 별도 협의)");
       L.push(st.empty ? `🚚 설치·철수: 장비 없음 (${st.note})` : `🚚 설치 ${st.installH}시간 / 철수 ${st.teardownH}시간 · 리허설 포함 권장 대관 ${st.totalH}시간 (${st.rentalLabel})`);
     }
     if (quoteNote) L.push(`비고: ${quoteNote}`);
-    L.push(`문의: ${BRAND_LINE} · 📞 ${PHONE_DISPLAY} · ✉️ ${EMAIL}`);
+    L.push(BRAND_LINE);
     L.push(RENTAL_LINE);
+    L.push(PRICE_VALID_LINE);
     L.push(`견적일: ${new Date().toLocaleDateString("ko-KR")} · EventAI Pro`);
     return L.join("\n");
   };
-
-  const buildSmsBody = () => {
-    const title = (form.eventName || form.eventType || "").replace(/\s*행사$/, "").trim();
-    const detail = [form.audience ? `규모 ${Number(form.audience).toLocaleString()}명` : "", equipment.length ? `예상 견적 ${grandTotal.toLocaleString()}원(VAT 별도)` : ""].filter(Boolean).join(", ");
-    return `[펄스(Pulse)] ${title ? title + " " : ""}행사 견적 상담 가능할까요?${detail ? " — " + detail : ""}`;
-  };
-  const smsHref = () => `sms:${PHONE}?body=${encodeURIComponent(buildSmsBody())}`;
 
   const copyQuote = async () => {
     if (!equipment.length) {
@@ -1081,6 +1084,7 @@ export default function App() {
     L.push("## 2. 예상 견적 요약");
     L.push(`- 장비·기자재 렌탈: ${costs.equip.toLocaleString()}원 / 인력·스태프 비용: ${costs.staff.toLocaleString()}원`);
     L.push(`- 운반·물류비 (8%): ${transport.toLocaleString()}원 / 설치·철거 작업비 (12%): ${install.toLocaleString()}원`);
+    if (costs.installWaived) L.push("- ※ 설치 인력(무대 설치 기사·리거·보조 스태프) 포함으로 설치·철거 작업비 12% 중복 제외");
     L.push(`- 합계 (VAT 별도): ${grandTotal.toLocaleString()}원 · VAT 포함: ${Math.round(grandTotal * 1.1).toLocaleString()}원`);
     L.push("");
     L.push("## 3. 핵심 장비 구성 (금액 상위)");
@@ -1109,6 +1113,7 @@ export default function App() {
     L.push("## 7. 전력·설치 시간 (추정)");
     L.push(`- 전원: ${pw.supplyLabel}${pw.loadKw > 0 ? ` (장비 부하 약 ${pw.loadKw} kW)` : ""}`);
     L.push(`- 전원 안내: ${pw.generator.detail}`);
+    if (pw.supplyKey === "gen500") L.push("- 발전차 500kW: 별도 견적 (합계 미포함 · 공개 단가 없어 별도 협의)");
     if (st.empty) L.push(`- 설치·철수: 장비 없음 — ${st.note}`);
     else {
       L.push(`- 설치 ${st.installH}시간 / 철수 ${st.teardownH}시간 / 리허설 ${st.rehearsalH}시간 / 본행사 ${st.eventH}시간 → 리허설 포함 권장 대관 ${st.totalH}시간 (${st.rentalLabel})`);
@@ -1124,17 +1129,17 @@ export default function App() {
     }
     L.push("");
     L.push("## 9. 다음 단계");
-    L.push(`- 무료 실측·상담: 📞 ${PHONE_DISPLAY} · 💬 문자 문의 · ✉️ ${EMAIL}`);
+    L.push(`- ${PRICE_VALID_LINE}`);
     L.push(`- ${BRAND_LINE}`);
     L.push(`- ${RENTAL_LINE}`);
     return L.join("\n");
   };
 
   const ctaBar = (
-    <nav className="cta-bar no-print" style={S.ctaBar} aria-label="빠른 상담">
+    <nav className="cta-bar no-print" style={S.ctaBar} aria-label="빠른 작업">
       <button type="button" onClick={copyQuote} style={{...S.ctaBtn, ...S.ctaCopy}}>📋 견적 복사</button>
-      <a href={`tel:${PHONE}`} style={{...S.ctaBtn, ...S.ctaCall}}>📞 전화 문의</a>
-      <a href={smsHref()} style={{...S.ctaBtn, ...S.ctaSms}}>💬 문자 문의</a>
+      <button type="button" onClick={()=>window.print()} style={{...S.ctaBtn, ...S.ctaCall}}>🖨️ 인쇄·PDF</button>
+      <button type="button" onClick={()=>{setPage("home"); if (typeof window !== "undefined") window.scrollTo(0, 0);}} style={{...S.ctaBtn, ...S.ctaSms}}>🏠 홈</button>
     </nav>
   );
   const toastEl = toast ? <div key={toast} style={S.toast} role="status">{toast}</div> : null;
@@ -1143,18 +1148,18 @@ export default function App() {
   if (page==="home") return (
     <div style={S.wrap}><style>{CSS}</style>
       <div style={S.homeBar}>
-        <div style={S.homeBrand}>🎪 <b>펄스(Pulse)</b> <span style={{opacity:0.72,fontWeight:600}}>EventAI Pro</span></div>
-        <a href={`tel:${PHONE}`} style={S.homeCall}>📞 {PHONE_DISPLAY}</a>
+        <div style={S.homeBrand}>🎪 <b>EventAI Pro</b> <span style={{opacity:0.72,fontWeight:600}}>행사 표준 견적 계산기</span></div>
+        <span style={S.homeCall}>무대·조명·LED·음향</span>
       </div>
 
       <section style={S.hero2}>
-        <div style={S.heroBadge}>전국 행사 시스템 전문 | 펄스(Pulse)</div>
+        <div style={S.heroBadge}>행사 표준 견적 계산기 | EventAI Pro</div>
         <h1 style={S.heroH1b}>행사 유형만 누르면<br/><span style={{color:"#FFD700"}}>예상 견적·무대 도면 즉시</span></h1>
         <p style={S.heroSubb}>{RENTAL_LINE}</p>
         <div style={S.trustRow}>
-          <span style={S.trustChip}>⚡ 전국 당일 대응</span>
-          <span style={S.trustChip}>📐 무료 실측·상담</span>
-          <span style={S.trustChip}>🧮 151종 장비·인력 단가 즉시 산출</span>
+          <span style={S.trustChip}>⚡ 조건 입력 즉시 산출</span>
+          <span style={S.trustChip}>📐 무대 도면 자동 배치</span>
+          <span style={S.trustChip}>🧮 151종 장비·인력 단가</span>
           <span style={S.trustChip}>⚡ 전력·설치시간·큐시트</span>
         </div>
       </section>
@@ -1194,7 +1199,7 @@ export default function App() {
         <h2 style={S.secH}>누르는 즉시 완성되는 6가지</h2>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:"0.8rem"}}>
           {[
-            {icon:"🧮",t:"즉시 예상 견적",d:"151종 장비·인력 단가 DB로 조건 입력 즉시 산출 · LED·인력·운반·설치 포함"},
+            {icon:"🧮",t:"즉시 예상 견적",d:"151종 장비·인력 단가 DB로 조건 입력 즉시 산출 · 운반 8% · 설치 12%(설치 인력 미포함 시)"},
             {icon:"⚡",t:"필요 전력·발전차 판단",d:"장비 구성으로 기존 분전반·100kW 발전차·500kW 발전차 중 알맞은 전원 규격을 판정"},
             {icon:"🚚",t:"설치·철수·대관 시간",d:"규모·무대·LED·인력 투입에 맞춰 설치·철수 예상 시간과 리허설 포함 권장 대관 시간을 계산"},
             {icon:"⏱️",t:"진행표·큐시트 초안",d:"행사 유형과 진행 시간에 맞춰 셋업→리허설→본행사→철수 시간대별 큐시트를 자동 생성·복사"},
@@ -1211,23 +1216,18 @@ export default function App() {
       </div>
 
       <div style={{background:"#1a1a2e",color:"#fff",margin:"0 1rem 1.2rem",borderRadius:"1.2rem",padding:"1.4rem 1.1rem",textAlign:"center"}}>
-        <div style={{fontWeight:900,fontSize:"1.02rem",marginBottom:"0.35rem"}}>전국 어디든 · 무료 실측 상담</div>
-        <div style={{fontSize:"0.8rem",color:"rgba(255,255,255,0.78)",lineHeight:1.6}}>행사 규모와 장소만 알려 주시면 맞춤 견적과 무대 도면을 바로 보내 드립니다.</div>
+        <div style={{fontWeight:900,fontSize:"1.02rem",marginBottom:"0.35rem"}}>행사 유형만 눌러도 견적·도면·큐시트 완성</div>
+        <div style={{fontSize:"0.8rem",color:"rgba(255,255,255,0.78)",lineHeight:1.6}}>행사 조건을 입력하면 예상 견적과 무대 도면, 진행표 초안을 바로 확인할 수 있습니다.</div>
         <div style={{display:"flex",gap:"0.5rem",justifyContent:"center",marginTop:"0.9rem",flexWrap:"wrap"}}>
-          <a href={`tel:${PHONE}`} style={{...S.cta,textDecoration:"none",padding:"0.7rem 1.4rem",fontSize:"0.88rem"}}>📞 {PHONE_DISPLAY}</a>
-          <a href={`mailto:${EMAIL}`} style={{background:"rgba(255,255,255,0.14)",color:"#fff",border:"1px solid rgba(255,255,255,0.3)",borderRadius:"3rem",padding:"0.7rem 1.4rem",fontSize:"0.88rem",fontWeight:700,textDecoration:"none"}}>✉️ 이메일 문의</a>
+          <button type="button" onClick={()=>{setStep(1);setPage("planner"); if (typeof window !== "undefined") window.scrollTo(0, 0);}} style={{...S.cta,padding:"0.7rem 1.4rem",fontSize:"0.88rem"}}>✍️ 조건 직접 입력</button>
+          <button type="button" onClick={()=>{ if (typeof window !== "undefined") window.scrollTo({top:0,behavior:"smooth"}); }} style={{background:"rgba(255,255,255,0.14)",color:"#fff",border:"1px solid rgba(255,255,255,0.3)",borderRadius:"3rem",padding:"0.7rem 1.4rem",fontSize:"0.88rem",fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>🎪 행사 유형 선택</button>
         </div>
       </div>
 
       <footer style={S.footer}>
-        <div style={S.footerBrand}>🎪 <b>펄스(Pulse)</b> · EventAI Pro</div>
+        <div style={S.footerBrand}>🎪 <b>EventAI Pro</b></div>
         <div style={S.footerTag}>{BRAND_LINE}</div>
-        <div className="footer-contact" style={S.footerContact}>
-          <a href={`tel:${PHONE}`} style={S.footerLink}>📞 {PHONE_DISPLAY}</a>
-          <span className="footer-dot" style={S.footerDot}>|</span>
-          <a href={`mailto:${EMAIL}`} style={S.footerLink}>✉️ {EMAIL}</a>
-        </div>
-        <div style={S.footerNote}>{RENTAL_LINE}<br/>EventAI Pro · 예상 견적 · 무대 도면 · LED ㎡ 계산기 · 전력·설치시간 · 큐시트 초안 · D-30 체크리스트 69항목</div>
+        <div style={S.footerNote}>{RENTAL_LINE}<br/>EventAI Pro · 예상 견적 · 무대 도면 · LED ㎡ 계산기 · 전력·설치시간 · 큐시트 초안 · D-30 체크리스트 69항목<br/>{PRICE_VALID_LINE}</div>
       </footer>
       {ctaBar}{toastEl}
     </div>
@@ -1239,7 +1239,7 @@ export default function App() {
       <div style={S.topBar}>
         <button style={S.back} onClick={()=>setPage("home")}>← 홈</button>
         <b style={{fontSize:"0.95rem"}}>행사 정보 입력</b>
-        <span style={{fontSize:"0.68rem",color:"#94a3b8",fontWeight:700}}>펄스(Pulse) · 전국</span>
+        <span style={{fontSize:"0.68rem",color:"#94a3b8",fontWeight:700}}>EventAI Pro · 표준 견적</span>
       </div>
 
       {/* 스텝바 */}
@@ -1423,6 +1423,7 @@ export default function App() {
                 <div style={{fontSize:"0.7rem",fontWeight:800,color:"#92400e"}}>⚡ 필요 전력 <span style={{fontWeight:600,color:"#b45309"}}>(추정)</span></div>
                 <div style={{fontSize:"1.2rem",fontWeight:900,color:"#1a1a2e",lineHeight:1.2,margin:"0.12rem 0",wordBreak:"keep-all"}}>{power.supplyLabel}</div>
                 {power.loadKw > 0 && <div style={{fontSize:"0.72rem",color:"#78350f",fontWeight:800,lineHeight:1.45}}>장비 부하 약 {power.loadKw} kW</div>}
+                {power.supplyKey === "gen500" && <div style={{display:"inline-block",marginTop:"0.2rem",padding:"0.12rem 0.45rem",borderRadius:"2rem",fontSize:"0.63rem",fontWeight:800,background:"#fde68a",color:"#78350f"}}>별도 견적 · 합계 미포함</div>}
                 {power.generatorIncluded && <div style={{fontSize:"0.65rem",color:power.generator.needed?"#b91c1c":"#166534",fontWeight:800,lineHeight:1.45,marginTop:"0.2rem",wordBreak:"keep-all"}}>{power.generator.needed?"⚠️ ":"✅ "}{power.generator.detail}</div>}
                 <div style={{fontSize:"0.6rem",color:"#9ca3af",lineHeight:1.4,marginTop:"0.25rem"}}>{power.disclaimer}</div>
               </div>
@@ -1605,6 +1606,16 @@ export default function App() {
                   <span>{l}</span><span>{v.toLocaleString()}원</span>
                 </div>
               ))}
+              <div style={{fontSize:"0.7rem",color:"#64748b",lineHeight:1.5,margin:"0.15rem 0 0.2rem"}}>
+                {costs.installWaived ? "※ 설치 인력(무대 설치 기사·리거·보조 스태프)이 견적에 포함되어 설치·철거 작업비 12%는 중복 계상하지 않았습니다." : "※ 설치·철거 작업비 12%는 설치 인력이 견적에 포함되지 않은 경우에만 장비 금액에 가산됩니다."}
+              </div>
+              {power.supplyKey === "gen500" && (
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"0.5rem",fontSize:"0.85rem",color:"#78350f",padding:"0.2rem 0",fontWeight:700}}>
+                  <span>⚡ 발전차 500kW (초대형)</span>
+                  <span style={{display:"inline-flex",alignItems:"center",gap:"0.3rem",whiteSpace:"nowrap"}}><span style={{padding:"0.1rem 0.45rem",borderRadius:"2rem",fontSize:"0.66rem",fontWeight:800,background:"#fde68a",color:"#78350f"}}>별도 협의</span><span>0원 · 합계 미포함</span></span>
+                </div>
+              )}
+              {power.supplyKey === "gen500" && <div style={{fontSize:"0.7rem",color:"#64748b",lineHeight:1.5}}>※ 500kW 발전차는 공개 단가 근거가 없어 견적 합계에 넣지 않았습니다 — 별도 견적으로 협의합니다.</div>}
               <div style={{height:1,background:"#e5e7eb",margin:"0.6rem 0"}}/>
               <div style={{display:"flex",justifyContent:"space-between",fontWeight:900,fontSize:"1.05rem",color:"#e94560"}}>
                 <span>합계 (VAT 별도)</span><span>{grandTotal.toLocaleString()}원</span>
@@ -1613,7 +1624,8 @@ export default function App() {
                 <span>VAT 포함 (10%)</span><span>{Math.round(grandTotal*1.1).toLocaleString()}원</span>
               </div>
               {quoteNote && <div style={{marginTop:"0.6rem",padding:"0.5rem",background:"#fff",borderRadius:"0.5rem",fontSize:"0.8rem",color:"#555"}}>📝 {quoteNote}</div>}
-              <div style={{fontSize:"0.7rem",color:"#ccc",textAlign:"right",marginTop:"0.4rem"}}>
+              <div style={{fontSize:"0.7rem",color:"#9ca3af",textAlign:"right",marginTop:"0.4rem",lineHeight:1.5}}>
+                {PRICE_VALID_LINE}<br/>
                 견적일: {new Date().toLocaleDateString("ko-KR")} · EventAI Pro v4
               </div>
             </div>

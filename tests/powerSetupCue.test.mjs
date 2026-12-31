@@ -286,7 +286,7 @@ test("큐시트: 빈 견적 · 스태프 단독 → empty(블록 0 · 안내 문
 // 4. 웹 UI·요약문 반영 (견적 복사 / 기획 요약 / 지표 카드 / 큐시트 카드)
 // ════════════════════════════════════════════════════════════════════════════
 function webTexts(form, equipment, note = "") {
-  const sumSrc = sliceBetween(web.src, "const buildQuoteSummary = () => {", "const buildSmsBody = () => {");
+  const sumSrc = sliceBetween(web.src, "const buildQuoteSummary = () => {", "const copyQuote = async () => {");
   const planSrc = sliceBetween(web.src, "const buildLocalPlan = () => {", "const ctaBar = (");
   const script = `(() => {
     const form = ${JSON.stringify(form)};
@@ -359,9 +359,12 @@ test("웹 UI: 견적 결과 상단 2칸 지표 카드(전원 규격·설치/철�
   assert.ok(web.src.includes("⏱️ 진행표·큐시트 초안"), "큐시트 카드 제목");
   assert.ok(web.src.includes("📋 큐시트 복사") && web.src.includes("const copyCue = async () => {"), "큐시트 복사 버튼·핸들러");
   assert.ok(web.src.includes("CUE_BLOCK_BG[b.kind]"), "큐시트 블록 색");
-  // 웹 버전은 펄스(Pulse) 연락처·브랜딩 유지
-  assert.ok(web.src.includes("펄스(Pulse) · 전국 행사 시스템 전문"));
-  assert.ok(web.src.includes("010-5248-7014"));
+  // 스텔스 원칙: 화면·견적서에 업체·대표·지역·연락처 노출 0건 (사토시 나카모토 원칙)
+  for (const bad of ["펄스", "Pulse", "pulse", "배영근", "영근", "둔산", "대전", "서구", "010-5248", "0105248", "jabezbae@", "@naver.com", "tel:", "sms:", "mailto:"]) {
+    assert.ok(!web.src.includes(bad), `웹에 '${bad}' 0건`);
+  }
+  assert.ok(web.src.includes("EventAI Pro"));
+  assert.ok(web.src.includes("행사 표준 견적 계산기"));
   assert.ok(!web.src.includes("피클"));
 });
 

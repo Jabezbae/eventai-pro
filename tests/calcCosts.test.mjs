@@ -77,38 +77,22 @@ function recommendForPreset(ctx, preset) {
 }
 
 // ── 기준값 (수정 후 실측) ────────────────────────────────────────────────
+// 2026-12-31 시세표(BENCHMARK.md) 교정 + 설치 인력 포함 시 설치 12% 면제 반영 실측값
 const EXPECTED_AFTER = {
-  corp: 8880000,
-  school: 25192000,
-  public: 9180000,
-  festival: 56392000,
-  concert: 25816000,
-  expo: 25528000,
-};
-// 수정 전(태그 "인력"만 인력으로 세던 버그) 실측값 — 회귀 기록용
-const LEGACY_BEFORE = {
-  corp: 9336000,
-  school: 26382000,
-  public: 9696000,
-  festival: 58622000,
-  concert: 27006000,
-  expo: 26718000,
-};
-const OVERCHARGE = {
-  corp: 456000,
-  school: 1190000,
-  public: 516000,
-  festival: 2230000,
-  concert: 1190000,
-  expo: 1190000,
+  corp: 8841455,
+  school: 24153855,
+  public: 9141455,
+  festival: 52190255,
+  concert: 24715455,
+  expo: 24456255,
 };
 const CARD_MANWON = {
-  corp: 888,
-  school: 2519,
-  public: 918,
-  festival: 5639,
-  concert: 2582,
-  expo: 2553,
+  corp: 884,
+  school: 2415,
+  public: 914,
+  festival: 5219,
+  concert: 2472,
+  expo: 2446,
 };
 
 // legacy logic (tag === "인력" 만 인력)
@@ -136,7 +120,7 @@ function equipmentItems(ctx) {
 
 // ── 요약문 추출 (웹: buildQuoteSummary/buildLocalPlan, 미니앱: buildSummaryText/renderPlanTab) ──
 function webTexts(form, equipment, note = "") {
-  const sumSrc = sliceBetween(web.src, "const buildQuoteSummary = () => {", "const buildSmsBody = () => {");
+  const sumSrc = sliceBetween(web.src, "const buildQuoteSummary = () => {", "const copyQuote = async () => {");
   const planSrc = sliceBetween(web.src, "const buildLocalPlan = () => {", "const ctaBar = (");
   const script = `(() => {
     const form = ${JSON.stringify(form)};
@@ -253,15 +237,15 @@ test("staff 19종 각각 단독(qty 1, 2, 3): 운반비 0 · 설치비 0 · 전�
   }
 });
 
-test("staff 19종 전체 합산 단독 견적: 7,190,000원 · 운반/설치 0원 · VAT 719,000원", () => {
+test("staff 19종 전체 합산 단독 견적: 10,860,000원 · 운반/설치 0원 · VAT 1,086,000원", () => {
   const items = staffCategoryItems(web.ctx).map((i) => ({ ...i, qty: 1 }));
   const c = calc(web.ctx, items);
   assert.equal(c.equip, 0);
-  assert.equal(c.staff, 7190000);
+  assert.equal(c.staff, 10860000);
   assert.equal(c.transport, 0);
   assert.equal(c.install, 0);
-  assert.equal(c.grandTotal, 7190000);
-  assert.equal(c.vat, 719000);
+  assert.equal(c.grandTotal, 10860000);
+  assert.equal(c.vat, 1086000);
 });
 
 test("tag=인력 18종(sound·video·relay·lighting·stage) 각각 단독: 기존처럼 인력 버킷 · 운반/설치 0원", () => {
@@ -296,37 +280,57 @@ test("장비 114종 각각 단독: equip=단가, 운반=round(8%), 설치=round(
   }
 });
 
-test("대표 장비(LED·음향·조명·무대) 단독 견적 — LED P3 18㎡ = 3,600,000 · 운반 288,000 · 설치 432,000", () => {
+test("대표 장비 단독 견적 — LED P3 18㎡ = 900,000 (50,000/㎡) · 운반 72,000 · 설치 108,000 · 설치 인력 없음", () => {
   const led = allItems(web.ctx).find((i) => i.id === "vi02");
+  assert.equal(led.unitPrice, 50000);
   const c = calc(web.ctx, [{ ...led, qty: 18, ledW: "6", ledH: "3" }]);
-  assert.equal(c.equip, 3600000);
+  assert.equal(c.equip, 900000);
   assert.equal(c.staff, 0);
-  assert.equal(c.transport, 288000);
-  assert.equal(c.install, 432000);
-  assert.equal(c.grandTotal, 4320000);
-  assert.equal(c.vat, 432000);
+  assert.equal(c.transport, 72000);
+  assert.equal(c.install, 108000);
+  assert.equal(c.installWaived, false);
+  assert.equal(c.grandTotal, 1080000);
+  assert.equal(c.vat, 108000);
 });
 
 test("복합 견적(장비 + 스태프 + 인력태그): 장비에만 8%·12% 적용, staff 19종·인력 18종 모두 제외", () => {
   const byId = Object.fromEntries(allItems(web.ctx).map((i) => [i.id, i]));
   const items = [
     { ...byId.so01, qty: 2 }, // 600,000
-    { ...byId.vi02, qty: 18 }, // 3,600,000
+    { ...byId.vi02, qty: 18 }, // 900,000 (50,000/㎡)
     { ...byId.li01, qty: 4 }, // 1,400,000
-    { ...byId.st01, qty: 1 }, // 3,000,000
+    { ...byId.st01, qty: 1 }, // 4,050,000
     { ...byId.sf07, qty: 10 }, // 1,500,000 (staff)
     { ...byId.sf11, qty: 5 }, // 1,000,000 (staff)
-    { ...byId.sf05, qty: 1 }, // 1,500,000 (staff)
+    { ...byId.sf05, qty: 1 }, // 5,000,000 (staff)
     { ...byId.so28, qty: 2 }, // 800,000 (tag 인력)
     { ...byId.li27, qty: 1 }, // 500,000 (tag 인력)
   ];
   const c = calc(web.ctx, items);
-  assert.equal(c.equip, 600000 + 3600000 + 1400000 + 3000000);
-  assert.equal(c.staff, 1500000 + 1000000 + 1500000 + 800000 + 500000);
-  assert.equal(c.transport, Math.round(8600000 * 0.08)); // 688,000
-  assert.equal(c.install, Math.round(8600000 * 0.12)); // 1,032,000
-  assert.equal(c.grandTotal, 8600000 + 5300000 + 688000 + 1032000); // 15,620,000
-  assert.equal(c.vat, 1562000);
+  assert.equal(c.equip, 600000 + 900000 + 1400000 + 4050000);
+  assert.equal(c.staff, 1500000 + 1000000 + 5000000 + 800000 + 500000);
+  assert.equal(c.transport, Math.round(6950000 * 0.08)); // 556,000
+  assert.equal(c.install, Math.round(6950000 * 0.12)); // 834,000
+  assert.equal(c.installWaived, false);
+  assert.equal(c.grandTotal, 6950000 + 8800000 + 556000 + 834000); // 17,140,000
+  assert.equal(c.vat, 1714000);
+});
+
+test("설치 인력 포함 시 설치·철거 작업비 12% 면제(중복 계상 방지) — 운반 8%는 유지", () => {
+  const byId = Object.fromEntries(allItems(web.ctx).map((i) => [i.id, i]));
+  for (const crewId of ["st28", "li29", "li30", "so30", "vi22"]) {
+    const items = [{ ...byId.vi01, qty: 20 }, { ...byId[crewId], qty: 1 }];
+    const c = calc(web.ctx, items);
+    assert.equal(c.equip, 60000 * 20, crewId);
+    assert.equal(c.transport, Math.round(1200000 * 0.08), crewId);
+    assert.equal(c.install, 0, crewId);
+    assert.equal(c.installWaived, true, crewId);
+    assert.equal(c.grandTotal, 1200000 + byId[crewId].unitPrice + 96000, crewId);
+  }
+  // 설치 인력이 수량 0이면 면제하지 않는다
+  const zero = calc(web.ctx, [{ ...byId.vi01, qty: 20 }, { ...byId.st28, qty: 0 }]);
+  assert.equal(zero.installWaived, false);
+  assert.equal(zero.install, Math.round(1200000 * 0.12));
 });
 
 test("장비 0원(스태프만) 복합: transport/install 0, VAT = round(합계×10%)", () => {
@@ -354,13 +358,13 @@ test("반올림 경계: 합성 장비 단가 12,345원 → 운반 988 · 설치 
 });
 
 test("빈 견적: 모든 버킷 0", () => {
-  assert.deepEqual(calc(web.ctx, []), { equip: 0, staff: 0, transport: 0, install: 0, grandTotal: 0, vat: 0 });
+  assert.deepEqual(calc(web.ctx, []), { equip: 0, staff: 0, transport: 0, install: 0, installWaived: false, grandTotal: 0, vat: 0 });
 });
 
 // ════════════════════════════════════════════════════════════════════════════
 // 4. 원탭 프리셋 6종 — 수정 전 → 후 금액 · 구성 버킷 정합성
 // ════════════════════════════════════════════════════════════════════════════
-test("프리셋 6종: 수정 후 합계가 기대값과 일치 (8,880,000 / 25,192,000 / 9,180,000 / 56,392,000 / 25,816,000 / 25,528,000)", () => {
+test("프리셋 6종: 수정 후 합계가 기대값과 일치 (8,841,455 / 24,153,855 / 9,141,455 / 52,190,255 / 24,715,455 / 24,456,255)", () => {
   const { presets } = dbOf(web.ctx);
   for (const p of presets) {
     const items = recommendForPreset(web.ctx, p);
@@ -371,18 +375,21 @@ test("프리셋 6종: 수정 후 합계가 기대값과 일치 (8,880,000 / 25,1
   }
 });
 
-test("프리셋 6종: 장비 버킷에 스태프 카테고리 0원 · 스태프 버킷 = 19종+인력18종 합 · 운반/설치 = 장비×8%/12%", () => {
+test("프리셋 6종: 장비 버킷에 스태프 카테고리 0원 · 스태프 버킷 = 19종+인력18종 합 · 운반 8% · 설치 인력 포함으로 설치 12% 면제", () => {
   const { presets } = dbOf(web.ctx);
   for (const p of presets) {
     const items = recommendForPreset(web.ctx, p);
     const c = calc(web.ctx, items);
     const isStaff = vm.runInContext("isStaffItem", web.ctx);
+    const hasCrew = vm.runInContext("hasSetupCrew", web.ctx);
     const staffSum = items.filter(isStaff).reduce((s, e) => s + e.unitPrice * e.qty, 0);
     const equipSum = items.filter((e) => !isStaff(e)).reduce((s, e) => s + e.unitPrice * e.qty, 0);
     assert.equal(c.staff, staffSum, `${p.key} staff`);
     assert.equal(c.equip, equipSum, `${p.key} equip`);
     assert.equal(c.transport, Math.round(equipSum * 0.08), `${p.key} transport`);
-    assert.equal(c.install, Math.round(equipSum * 0.12), `${p.key} install`);
+    assert.equal(hasCrew(items), true, `${p.key} 설치 인력 포함`);
+    assert.equal(c.installWaived, true, `${p.key} 설치 면제`);
+    assert.equal(c.install, 0, `${p.key} install`);
     assert.equal(c.grandTotal, c.equip + c.staff + c.transport + c.install, `${p.key} total`);
     assert.equal(c.vat, Math.round(c.grandTotal * 0.1), `${p.key} vat`);
     // 프리셋에 포함된 staff 카테고리 항목이 전부 staff 버킷에 들어갔는지
@@ -392,20 +399,20 @@ test("프리셋 6종: 장비 버킷에 스태프 카테고리 0원 · 스태프 
   }
 });
 
-test("프리셋 6종: 수정 전(버그) 대비 절감액 = 숨은 스태프 × 20% (과다 운반·설치비 해소)", () => {
+test("프리셋 6종: 이전 산식(설치 인력 포함 시에도 설치 12% 가산) 대비 절감액 = round(장비×12%)", () => {
   const { presets } = dbOf(web.ctx);
   const report = [];
   for (const p of presets) {
     const items = recommendForPreset(web.ctx, p);
-    const before = legacyCalc(items);
     const after = calc(web.ctx, items);
+    const oldInstall = Math.round(after.equip * 0.12);
+    assert.ok(oldInstall > 0, `${p.key} 이전 설치비`);
+    assert.equal(after.install, 0, `${p.key} 설치비 면제`);
+    assert.equal(oldInstall - after.install, Math.round(after.equip * 0.12), `${p.key} 절감액`);
+    // 숨은 스태프 과다 운반·설치비 해소(운반 8%는 장비에만)
     const hiddenStaff = items.filter((e) => e.category === "staff").reduce((s, e) => s + e.unitPrice * e.qty, 0);
-    assert.equal(before.grandTotal, LEGACY_BEFORE[p.key], `${p.key} legacy`);
-    assert.equal(before.grandTotal - after.grandTotal, OVERCHARGE[p.key], `${p.key} 절감액`);
-    assert.equal(before.grandTotal - after.grandTotal, Math.round(hiddenStaff * 0.08) + Math.round(hiddenStaff * 0.12), `${p.key} 절감액=숨은스태프×20%`);
-    assert.equal(after.grandTotal, before.grandTotal - (before.transport - after.transport) - (before.install - after.install), `${p.key} 항등식`);
-    assert.equal(after.staff, before.staff + hiddenStaff, `${p.key} 인력 버킷 이동`);
-    report.push(`${p.key}: ${before.grandTotal.toLocaleString()} → ${after.grandTotal.toLocaleString()} (-${(before.grandTotal - after.grandTotal).toLocaleString()})`);
+    assert.ok(after.staff >= hiddenStaff, `${p.key} 인력 버킷 포함`);
+    report.push(`${p.key}: 설치 12% 면제 -${oldInstall.toLocaleString()}`);
   }
   assert.equal(report.length, 6);
 });
@@ -462,13 +469,13 @@ test("웹 스태프 단독 견적 요약문: 운반·설치 0원, 합계=인력 
   const form = { ...webFormForPreset(dbOf(web.ctx).presets[0]), eventName: "스태프만 견적", budget: "1000" };
   const { summary, plan } = webTexts(form, items, "");
   assert.equal(sumLine(summary, "장비·기자재 렌탈:"), 0);
-  assert.equal(sumLine(summary, "인력·스태프 비용:"), 7190000);
+  assert.equal(sumLine(summary, "인력·스태프 비용:"), 10860000);
   assert.equal(sumLine(summary, "운반·물류비 (8%):"), 0);
   assert.equal(sumLine(summary, "설치·철거 작업비 (12%):"), 0);
-  assert.equal(sumLine(summary, "합계 (VAT 별도):"), 7190000);
-  assert.equal(sumLine(summary, "VAT 포함 (10%):"), 7909000);
+  assert.equal(sumLine(summary, "합계 (VAT 별도):"), 10860000);
+  assert.equal(sumLine(summary, "VAT 포함 (10%):"), 11946000);
   assert.match(plan, /운반·물류비 \(8%\): 0원 \/ 설치·철거 작업비 \(12%\): 0원/);
-  assert.match(plan, /합계 \(VAT 별도\): 7,190,000원 · VAT 포함: 7,909,000원/);
+  assert.match(plan, /합계 \(VAT 별도\): 10,860,000원 · VAT 포함: 11,946,000원/);
 });
 
 test("웹: 인쇄(PDF) 경로도 같은 결과 DOM·같은 calcCosts 를 쓴다 (별도 계산 경로 없음)", () => {
@@ -510,10 +517,10 @@ test("미니앱: staff 19종 각각 단독 + 전체 합산 — 운반·설치 0�
   }
   const all = calc(mini.ctx, cat.map((i) => ({ ...i, qty: 1 })));
   assert.equal(all.equip, 0);
-  assert.equal(all.staff, 7190000);
+  assert.equal(all.staff, 10860000);
   assert.equal(all.transport, 0);
   assert.equal(all.install, 0);
-  assert.equal(all.grandTotal, 7190000);
+  assert.equal(all.grandTotal, 10860000);
 });
 
 test("미니앱: 장비 114종 단독 — 운반 8%·설치 12% 정상 적용 · 프리셋 6종 합계 웹과 동일", { skip: !mini }, () => {
@@ -553,11 +560,11 @@ test("미니앱 견적 요약문(buildSummaryText): 6개 프리셋 + 스태프 �
   const staffOnly = staffCategoryItems(mini.ctx).map((i) => ({ ...i, qty: 1 }));
   const text = miniSummary(miniFormForPreset(presets[0]), staffOnly, "");
   assert.equal(sumLine(text, "장비·기자재 렌탈:"), 0);
-  assert.equal(sumLine(text, "인력·스태프 비용:"), 7190000);
+  assert.equal(sumLine(text, "인력·스태프 비용:"), 10860000);
   assert.equal(sumLine(text, "운반·물류비 (8%):"), 0);
   assert.equal(sumLine(text, "설치·철거 작업비 (12%):"), 0);
-  assert.equal(sumLine(text, "합계 (VAT 별도):"), 7190000);
-  assert.equal(sumLine(text, "VAT 포함 (10%):"), 7909000);
+  assert.equal(sumLine(text, "합계 (VAT 별도):"), 10860000);
+  assert.equal(sumLine(text, "VAT 포함 (10%):"), 11946000);
 });
 
 test("미니앱 기획 요약 탭(renderPlanTab) HTML 합계표: 6개 프리셋 + 스태프 단독에서 calcCosts와 일치", { skip: !mini }, () => {
@@ -620,11 +627,16 @@ test("두 파일 모두 isStaffItem = category==='staff' || tag==='인력' 로 �
   }
 });
 
-test("웹: 홈 소제목(secH)에 word-break keep-all 적용('단/가' 줄바꿈 방지) + 브랜딩 불변", () => {
+test("웹: 홈 소제목(secH)에 word-break keep-all 적용 + 스텔스 원칙(펄스·Pulse·실체 정보 0건)", () => {
   assert.match(web.src, /secH:\s*\{[^}]*wordBreak:"keep-all"/);
-  assert.ok(web.src.includes("전국"), "전국 표기 유지");
   assert.ok(!web.src.includes("피클"), "웹에 '피클' 0건 유지");
-  assert.ok(web.src.includes("펄스(Pulse) · 전국 행사 시스템 전문"));
-  assert.ok(web.src.includes("const PHONE = \"01052487014\""));
+  assert.ok(web.src.includes("EventAI Pro"), "EventAI Pro 브랜드 유지");
+  assert.ok(web.src.includes("행사 표준 견적 계산기"), "중립 표기 유지");
+  // 대표님 실체(업체·이름·지역·연락처) 노출 0건 — 사토시 나카모토 원칙
+  for (const bad of ["펄스", "Pulse", "pulse", "배영근", "영근", "둔산", "대전", "서구", "010-5248", "0105248", "jabezbae@", "@naver.com", "tel:", "sms:", "mailto:"]) {
+    assert.ok(!web.src.includes(bad), `웹 소스에 '${bad}' 0건`);
+  }
+  assert.equal((web.src.match(/010-?\d{4}-?\d{4}/g) || []).length, 0, "전화번호 0건");
+  assert.equal((web.src.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).length, 0, "이메일 0건");
   if (mini) assert.ok(!mini.src.includes("피클"), "미니앱에 '피클' 0건 유지");
 });
